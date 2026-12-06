@@ -10,13 +10,16 @@ const securityHeaders = [
 ];
 
 const nextConfig: NextConfig = {
+  // Self-contained server build for the Docker image (Coolify). See Dockerfile.
+  output: "standalone",
   // Pin the project root so Next doesn't pick up a stray package-lock.json from a parent folder (e.g. your home directory).
   turbopack: { root: process.cwd() },
   // Stops Next generating an AGENTS.md file in the project root.
   agentRules: false,
   poweredByHeader: false,
   reactStrictMode: true,
-  images: { formats: ["image/avif", "image/webp"] },
+  // Product photos can be served from Cloudinary (uploaded through the backend); they are shown whole, never cropped.
+  images: { formats: ["image/avif", "image/webp"], remotePatterns: [{ protocol: "https", hostname: "res.cloudinary.com" }] },
   async headers() {
     return [
       { source: "/:path*", headers: securityHeaders },

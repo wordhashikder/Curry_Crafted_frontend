@@ -3,15 +3,16 @@
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useRef, useState, type FormEvent } from "react";
-import { CATEGORIES, formatPrice, type Range } from "@/lib/types";
+import { useEffect, useState, type FormEvent } from "react";
+import { formatPrice, type Range } from "@/lib/types";
 import { LogoLink, useDialog } from "./client-ui";
+import { useFrozenRange } from "./site-settings";
 import { useStore } from "./store";
 import { Icon, Logo, RangeBadge, btn, cx } from "./ui";
 
 const NAV = [
   { href: "/", label: "Home" },
-  { href: "/shop", label: "Shop", menu: true },
+  { href: "/shop", label: "Menu" },
   { href: "/collect", label: "Collect" },
   { href: "/chilled", label: "Chilled" },
   { href: "/frozen", label: "Frozen" },
@@ -139,82 +140,14 @@ function SearchPanel({ onClose }: { onClose: () => void }) {
   );
 }
 
-function MobileNav({ onClose, pathname }: { onClose: () => void; pathname: string }) {
-  const ref = useDialog(true, onClose);
-  const { user, postcode, requestPostcode } = useStore();
-  return (
-    <div className="fixed inset-0 z-[60] lg:hidden">
-      <div className="fade-in absolute inset-0 bg-black/60" onClick={onClose} aria-hidden="true" />
-      <div ref={ref} role="dialog" aria-modal="true" aria-label="Menu" className="on-dark toast absolute inset-y-0 right-0 flex w-full max-w-sm flex-col overflow-y-auto bg-forest text-cream">
-        <div className="flex items-center justify-between px-5 py-4">
-          <LogoLink onNavigate={onClose}>
-            <Logo compact />
-          </LogoLink>
-          <button type="button" onClick={onClose} aria-label="Close menu" className="grid h-11 w-11 place-items-center rounded-btn hover:bg-cream/10">
-            <Icon name="close" />
-          </button>
-        </div>
-        <nav aria-label="Main" className="px-5 pb-4">
-          <ul>
-            {NAV.map((item, i) => {
-              const active = item.href === "/" ? pathname === "/" : pathname.startsWith(item.href);
-              return (
-                <li key={item.href} className="fade-up border-b border-cream/10" style={{ ["--i" as string]: i * 0.4 - 2 }}>
-                  <Link href={item.href} onClick={onClose} aria-current={active ? "page" : undefined} className={cx("display flex items-center justify-between py-2.5 text-[1.4rem] leading-tight sm:py-4 sm:text-3xl", active ? "text-gold" : "text-cream")}>
-                    {item.label}
-                    <Icon name="arrow-right" className="h-5 w-5 opacity-60" />
-                  </Link>
-                </li>
-              );
-            })}
-          </ul>
-          <p className="eyebrow mt-6 text-gold">Shop by category</p>
-          <div className="mt-3 flex flex-wrap gap-2">
-            {CATEGORIES.map((c) => (
-              <Link key={c.id} href={`/shop?category=${c.id}`} onClick={onClose} className="rounded-btn border border-cream/25 px-4 py-2.5 text-sm font-medium text-cream hover:border-gold hover:text-gold">
-                {c.label}
-              </Link>
-            ))}
-          </div>
-        </nav>
-        <div className="mt-auto space-y-3 border-t border-cream/10 p-5">
-          <button
-            type="button"
-            onClick={() => {
-              onClose();
-              requestPostcode();
-            }}
-            className="flex w-full items-center gap-3 rounded-2xl bg-cream/5 px-4 py-3.5 text-left text-sm"
-          >
-            <Icon name="pin" className="h-5 w-5 flex-none text-gold" />
-            <span className="flex-1">
-              {postcode ? (
-                <>
-                  Delivering to <strong className="font-semibold text-gold">{postcode.postcode}</strong>
-                </>
-              ) : (
-                "Check delivery to your postcode"
-              )}
-            </span>
-            <span className="text-xs font-semibold uppercase tracking-wider text-cream/70">{postcode ? "Change" : "Check"}</span>
-          </button>
-          <Link href={user ? "/account" : "/login"} onClick={onClose} className={btn("gold", "md", "w-full")}>
-            <Icon name="user" className="h-4 w-4" /> {user ? "My account" : "Sign in or register"}
-          </Link>
-        </div>
-      </div>
-    </div>
-  );
-}
-
 export function Header() {
   const pathname = usePathname();
   const { count, setDrawerOpen, bumpKey, user, postcode, requestPostcode, hydrated } = useStore();
+  // The Frozen link only shows while the admin has the Frozen range switched on.
+  const frozenOn = useFrozenRange();
+  const nav = frozenOn ? NAV : NAV.filter((item) => item.href !== "/frozen");
   const [compact, setCompact] = useState(false);
-  const [shopOpen, setShopOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
-  const [menuOpen, setMenuOpen] = useState(false);
-  const closeTimer = useRef<number | null>(null);
 
   useEffect(() => {
     const onScroll = () => setCompact(window.scrollY > 24);
@@ -230,18 +163,8 @@ export function Header() {
   const [openPath, setOpenPath] = useState(pathname);
   if (openPath !== pathname) {
     setOpenPath(pathname);
-    setShopOpen(false);
     setSearchOpen(false);
-    setMenuOpen(false);
   }
-
-  const openShop = () => {
-    if (closeTimer.current) window.clearTimeout(closeTimer.current);
-    setShopOpen(true);
-  };
-  const closeShop = () => {
-    closeTimer.current = window.setTimeout(() => setShopOpen(false), 140);
-  };
 
   // Distraction-free header during checkout only; the confirmation page gets full navigation back.
   if (pathname === "/checkout") {
@@ -268,7 +191,13 @@ export function Header() {
       <div className={cx("overflow-hidden border-b border-cream/10 transition-[max-height,opacity] duration-500 ease-[var(--ease-expo)]", compact ? "max-h-0 opacity-0" : "max-h-12 opacity-100")}>
         <div className="container-x flex h-10 items-center justify-between gap-4 text-[0.72rem] font-medium tracking-wide text-cream/80">
           <p className="truncate">
-            <span className="text-gold">Chilled</span> to selected postcodes <span className="mx-1.5 text-cream/30">·</span> <span className="text-gold">Frozen</span> delivered UK-wide
+            <span className="text-gold">Chilled</span> to selected postcodes
+            {frozenOn && (
+              <>
+                {" "}
+                <span className="mx-1.5 text-cream/30">·</span> <span className="text-gold">Frozen</span> delivered UK-wide
+              </>
+            )}
           </p>
           <button type="button" onClick={() => requestPostcode()} tabIndex={compact ? -1 : 0} className="flex h-full flex-none items-center gap-1.5 font-semibold text-cream underline-offset-4 hover:text-gold hover:underline">
             <Icon name="pin" className="h-3.5 w-3.5 text-gold" />
@@ -284,7 +213,7 @@ export function Header() {
 
         <nav aria-label="Main" className="hidden lg:block">
           <ul className="flex items-center gap-1">
-            {NAV.map((item) => {
+            {nav.map((item) => {
               const active = item.href === "/" ? pathname === "/" : pathname.startsWith(item.href);
               const linkClass = cx(
                 "relative flex h-11 items-center gap-1 whitespace-nowrap rounded-btn px-2.5 text-[0.82rem] font-semibold tracking-wide transition-colors hover:text-gold xl:px-4",
@@ -292,68 +221,11 @@ export function Header() {
                 "after:absolute after:inset-x-2.5 xl:after:inset-x-4 after:bottom-1.5 after:h-px after:origin-left after:bg-gold after:transition-transform after:duration-500 after:ease-[var(--ease-expo)]",
                 active ? "after:scale-x-100" : "after:scale-x-0 hover:after:scale-x-100",
               );
-              if (!item.menu) {
-                return (
-                  <li key={item.href}>
-                    <Link href={item.href} aria-current={active ? "page" : undefined} className={linkClass}>
-                      {item.label}
-                    </Link>
-                  </li>
-                );
-              }
               return (
-                <li key={item.href} className="relative" onMouseEnter={openShop} onMouseLeave={closeShop}>
-                  <div className="flex items-center">
-                    <Link href={item.href} aria-current={active ? "page" : undefined} className={cx(linkClass, "pr-1")}>
-                      {item.label}
-                    </Link>
-                    <button
-                      type="button"
-                      aria-expanded={shopOpen}
-                      aria-controls="shop-menu"
-                      aria-label="Shop categories"
-                      onClick={() => setShopOpen((o) => !o)}
-                      className="grid h-8 w-7 place-items-center rounded-md text-cream/80 hover:text-gold"
-                    >
-                      <Icon name="chevron-down" className={cx("h-3.5 w-3.5 transition-transform duration-300", shopOpen && "rotate-180")} />
-                    </button>
-                  </div>
-                  <div
-                    id="shop-menu"
-                    className={cx(
-                      "absolute left-1/2 top-full w-[34rem] -translate-x-1/2 pt-3 transition-[opacity,transform,visibility] duration-300 ease-[var(--ease-expo)]",
-                      shopOpen ? "visible translate-y-0 opacity-100" : "invisible -translate-y-2 opacity-0",
-                    )}
-                  >
-                    <div className="grid grid-cols-2 gap-6 rounded-3xl border border-gold/25 bg-forest-800 p-6 shadow-[var(--shadow-lift)]">
-                      <div>
-                        <p className="eyebrow text-gold">By category</p>
-                        <ul className="mt-3 space-y-0.5">
-                          {CATEGORIES.map((c) => (
-                            <li key={c.id}>
-                              <Link href={`/shop?category=${c.id}`} className="flex items-center justify-between rounded-xl px-3 py-2.5 text-sm font-medium text-cream/90 hover:bg-cream/5 hover:text-gold">
-                                {c.label} <Icon name="chevron-right" className="h-3.5 w-3.5 opacity-50" />
-                              </Link>
-                            </li>
-                          ))}
-                        </ul>
-                      </div>
-                      <div className="space-y-3">
-                        <p className="eyebrow text-gold">By range</p>
-                        <Link href="/chilled" className="block rounded-2xl bg-cream/5 p-4 hover:bg-cream/10">
-                          <RangeBadge range="chilled" size="sm" />
-                          <span className="mt-2 block text-sm text-cream/80">Fresh from our kitchen to selected postcodes.</span>
-                        </Link>
-                        <Link href="/frozen" className="block rounded-2xl bg-cream/5 p-4 hover:bg-cream/10">
-                          <RangeBadge range="frozen" size="sm" />
-                          <span className="mt-2 block text-sm text-cream/80">Frozen at their best, delivered UK-wide.</span>
-                        </Link>
-                        <Link href="/shop" className="flex items-center gap-2 px-1 text-sm font-semibold text-gold underline-offset-4 hover:underline">
-                          View all products <Icon name="arrow-right" className="h-4 w-4" />
-                        </Link>
-                      </div>
-                    </div>
-                  </div>
+                <li key={item.href}>
+                  <Link href={item.href} aria-current={active ? "page" : undefined} className={linkClass}>
+                    {item.label}
+                  </Link>
                 </li>
               );
             })}
@@ -364,7 +236,7 @@ export function Header() {
           <button type="button" onClick={() => setSearchOpen(true)} aria-label="Search" className="grid h-11 w-11 place-items-center rounded-btn text-cream transition-colors hover:bg-cream/10 hover:text-gold">
             <Icon name="search" />
           </button>
-          <Link href={user ? "/account" : "/login"} aria-label={user ? "My account" : "Sign in"} className="relative hidden h-11 w-11 sm:grid place-items-center rounded-btn text-cream transition-colors hover:bg-cream/10 hover:text-gold">
+          <Link href={user ? "/account" : "/login"} aria-label={user ? "My account" : "Sign in"} className="relative hidden h-11 w-11 lg:grid place-items-center rounded-btn text-cream transition-colors hover:bg-cream/10 hover:text-gold">
             <Icon name="user" />
             {user && <span className="absolute right-2.5 top-2.5 h-2 w-2 rounded-full bg-gold ring-2 ring-forest" aria-hidden="true" />}
           </Link>
@@ -381,14 +253,15 @@ export function Header() {
               </span>
             )}
           </button>
-          <button type="button" onClick={() => setMenuOpen(true)} aria-label="Open menu" aria-expanded={menuOpen} className="grid h-11 w-11 place-items-center rounded-btn text-cream hover:bg-cream/10 lg:hidden">
-            <Icon name="menu" className="h-[1.125rem] w-[1.125rem]" />
-          </button>
+          {/* Mobile and tablet: account icon in place of the old hamburger menu (desktop keeps its account icon before the basket). */}
+          <Link href={user ? "/account" : "/login"} aria-label={user ? "My account" : "Sign in"} className="relative grid h-11 w-11 place-items-center rounded-btn text-cream transition-colors hover:bg-cream/10 hover:text-gold lg:hidden">
+            <Icon name="user" />
+            {user && <span className="absolute right-2.5 top-2.5 h-2 w-2 rounded-full bg-gold ring-2 ring-forest" aria-hidden="true" />}
+          </Link>
         </div>
       </div>
 
       {searchOpen && <SearchPanel onClose={() => setSearchOpen(false)} />}
-      {menuOpen && <MobileNav onClose={() => setMenuOpen(false)} pathname={pathname} />}
     </header>
   );
 }
@@ -407,7 +280,7 @@ export function MobileBasketBar() {
   }, [visible]);
   if (!visible) return null;
   return (
-    <div className="on-dark fixed inset-x-0 bottom-0 z-30 border-t border-gold/30 bg-forest p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] md:hidden">
+    <div className="above-bottom-nav on-dark fixed inset-x-0 bottom-0 z-30 border-t border-gold/30 bg-forest p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] md:hidden">
       <button type="button" onClick={() => setDrawerOpen(true)} className={btn("gold", "md", "w-full justify-between")}>
         <span className="flex items-center gap-2">
           <Icon name="bag" className="h-4 w-4" /> View basket · {count} item{count === 1 ? "" : "s"}

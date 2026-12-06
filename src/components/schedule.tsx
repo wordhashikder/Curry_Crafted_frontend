@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import type { ScheduleDTO } from "@/lib/types";
+import { useFrozenRange } from "./site-settings";
 import { Icon, RangeBadge, btn, cx } from "./ui";
 
 export type ScheduleState = { status: "loading" } | { status: "error"; message: string } | { status: "ready"; data: ScheduleDTO };
@@ -184,6 +185,8 @@ export function SchedulePreview() {
   // Until the visitor picks a day, preview the first one that can still be booked.
   const firstOpen = state.status === "ready" ? state.data.chilled.find((d) => d.open && d.slots.some((s) => s.available)) : undefined;
   const choice: SlotChoice = picked.date ? picked : { date: firstOpen?.date ?? null, slotId: null };
+  // The frozen courier panel only shows while the admin has the Frozen range switched on.
+  const frozenOn = useFrozenRange();
 
   return (
     <div className="overflow-hidden rounded-3xl bg-white shadow-[var(--shadow-lift)] ring-1 ring-forest/5">
@@ -203,6 +206,7 @@ export function SchedulePreview() {
         )}
         {state.status === "ready" && <ChilledSlotPicker data={state.data} value={choice} onChange={setChoice} idPrefix="preview" />}
       </div>
+      {frozenOn && (
       <div className="border-t border-forest/10 bg-sage p-6 md:p-8">
         <div className="mb-5 flex items-center justify-between gap-3">
           <RangeBadge range="frozen" />
@@ -210,6 +214,7 @@ export function SchedulePreview() {
         </div>
         {state.status === "ready" ? <FrozenEstimate data={state.data} /> : state.status === "loading" ? <div className="skeleton h-16" /> : <p className="text-sm text-charcoal/70">Dispatch information is unavailable right now.</p>}
       </div>
+      )}
     </div>
   );
 }

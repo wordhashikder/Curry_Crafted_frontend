@@ -1,30 +1,31 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { PageHero, SampleNote, btn } from "@/components/ui";
-import { getConfig } from "@/lib/config";
+import { frozenRangeEnabled, getConfig } from "@/lib/config";
 import { formatPrice, formatPriceShort, hourLabel, listWeekdays } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "FAQs" };
 
 export default async function FaqPage() {
-  const c = await getConfig();
+  // frozenOn = the admin dashboard's Frozen range switch. Off: frozen answers are left out.
+  const [c, frozenOn] = await Promise.all([getConfig(), frozenRangeEnabled()]);
   const { chilled, frozen } = c.delivery;
   const cs = c.chilledSchedule;
   const fs = c.frozenSchedule;
   const transit = fs.transitDaysMin === fs.transitDaysMax ? `${fs.transitDaysMin}` : `${fs.transitDaysMin} to ${fs.transitDaysMax}`;
   const free = (p: number | null) => (p === null ? "" : ` Delivery is free on orders over ${formatPriceShort(p)}.`);
 
-  const groups: { id: string; title: string; items: [string, string][] }[] = [
+  const allGroups: { id: string; title: string; items: ([string, string] | false)[] }[] = [
     { id: "ordering", title: "Ordering", items: [
-      ["Is Curry Crafted a takeaway?", "No. We're a chilled and frozen food business. Everything is cooked to order ahead of time, so you place your order in advance and choose when it's delivered."],
+      ["Is Curry Crafted a takeaway?", `No. We're a ${frozenOn ? "chilled and frozen" : "chilled"} food business. Everything is cooked to order ahead of time, so you place your order in advance and choose when it's delivered.`],
       ["Do I need an account to order?", c.guestCheckout ? "No, you can check out as a guest. Creating a free account lets you save addresses, reorder quickly and earn reward points." : "Yes, an account is needed so we can keep your order history and rewards in one place."],
-      ["Can I order chilled and frozen together?", "Yes. They sit in the same basket but are grouped separately, because each range has its own minimum order, delivery charge and delivery method. They may arrive on different days."],
-      ["Is there a minimum order?", `Yes: ${formatPriceShort(chilled.minOrderPence)} for chilled and ${formatPriceShort(frozen.minOrderPence)} for frozen. Each minimum applies to that range on its own.`],
+      frozenOn && ["Can I order chilled and frozen together?", "Yes. They sit in the same basket but are grouped separately, because each range has its own minimum order, delivery charge and delivery method. They may arrive on different days."],
+      ["Is there a minimum order?", frozenOn ? `Yes: ${formatPriceShort(chilled.minOrderPence)} for chilled and ${formatPriceShort(frozen.minOrderPence)} for frozen. Each minimum applies to that range on its own.` : `Yes: ${formatPriceShort(chilled.minOrderPence)}.`],
     ]},
     { id: "chilled", title: "Chilled delivery", items: [
       ["Where do you deliver chilled meals?", "Chilled meals are delivered by our own refrigerated service to selected postcodes only. Use the postcode checker on any page to see whether yours is covered."],
-      ["Why can't I add a chilled dish to my basket?", "We confirm your postcode before chilled dishes can be added. If your postcode is outside our chilled area the dish can't be ordered, but the frozen range is delivered UK-wide."],
+      ["Why can't I add a chilled dish to my basket?", `We confirm your postcode before chilled dishes can be added. If your postcode is outside our chilled area the dish can't be ordered${frozenOn ? ", but the frozen range is delivered UK-wide" : ""}.`],
       ["How much is chilled delivery?", `${formatPrice(chilled.chargePence)} per order.${free(chilled.freeOverPence)}`],
     ]},
     { id: "frozen", title: "Frozen delivery", items: [
@@ -34,7 +35,7 @@ export default async function FaqPage() {
     ]},
     { id: "schedules", title: "Delivery schedules", items: [
       ["Which days do you deliver chilled?", `${listWeekdays(cs.deliveryWeekdays)}, in these time slots: ${cs.slots.map((s) => s.label).join(", ")}.`],
-      ["What is the order cut-off?", `For chilled, order by ${hourLabel(cs.cutoffHour)} ${cs.cutoffDaysBefore} day${cs.cutoffDaysBefore === 1 ? "" : "s"} before your delivery day. For frozen, order by ${hourLabel(fs.cutoffHour)} on a dispatch day to be sent that day.`],
+      ["What is the order cut-off?", `For chilled, order by ${hourLabel(cs.cutoffHour)} ${cs.cutoffDaysBefore} day${cs.cutoffDaysBefore === 1 ? "" : "s"} before your delivery day.${frozenOn ? ` For frozen, order by ${hourLabel(fs.cutoffHour)} on a dispatch day to be sent that day.` : ""}`],
       ["How far ahead can I order?", `You can book a chilled delivery up to ${cs.horizonDays} days in advance. Slots that are fully booked or past their cut-off can't be selected.`],
     ]},
     { id: "payment", title: "Payment", items: [
@@ -53,14 +54,17 @@ export default async function FaqPage() {
     ]},
     { id: "storage", title: "Product storage", items: [
       ["How long do chilled meals keep?", "Keep them in the fridge at 5°C or below and eat by the use-by date on the pack. Most chilled dishes can be frozen at home on the day of delivery."],
-      ["How should I store frozen meals?", "Put them straight in the freezer at -18°C or below. If a meal has defrosted, keep it in the fridge, eat within 24 hours and don't refreeze."],
+      frozenOn && ["How should I store frozen meals?", "Put them straight in the freezer at -18°C or below. If a meal has defrosted, keep it in the fridge, eat within 24 hours and don't refreeze."],
       ["Where do I find heating instructions?", "On every product page and on the pack. Always check food is piping hot throughout before serving."],
     ]},
   ];
+  const groups = allGroups
+    .filter((g) => frozenOn || g.id !== "frozen")
+    .map((g) => ({ ...g, items: g.items.filter((item): item is [string, string] => item !== false) }));
 
   return (
     <>
-      <PageHero crumbs={[{ label: "Home", href: "/" }, { label: "FAQs" }]} eyebrow="Help centre" title={<>Frequently Asked <em className="text-gold-metal">Questions.</em></>} intro="Everything you need to know about ordering ahead, chilled and frozen delivery, payment and rewards." />
+      <PageHero crumbs={[{ label: "Home", href: "/" }, { label: "FAQs" }]} eyebrow="Help centre" title={<>Frequently Asked <em className="text-gold-metal">Questions.</em></>} intro={`Everything you need to know about ordering ahead, ${frozenOn ? "chilled and frozen delivery" : "chilled delivery"}, payment and rewards.`} />
       <div className="container-x grid gap-10 py-12 md:py-16 lg:grid-cols-[15rem_1fr]">
         <nav aria-label="FAQ topics" className="lg:sticky lg:top-24 lg:h-fit">
           <ul className="no-scrollbar -mx-5 flex gap-2 overflow-x-auto px-5 lg:mx-0 lg:block lg:space-y-1 lg:px-0">

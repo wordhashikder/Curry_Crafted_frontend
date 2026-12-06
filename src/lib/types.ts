@@ -2,6 +2,9 @@
 
 export type Range = "chilled" | "frozen";
 
+/** Site-wide settings controlled from the admin dashboard. frozenRangeEnabled false = Chilled-only website. */
+export type SiteSettings = { frozenRangeEnabled: boolean };
+
 /** How an order reaches the customer: delivered to their door, or collected from the kitchen ("Click & Collect"). */
 export type Fulfilment = "delivery" | "collection";
 
@@ -12,6 +15,49 @@ export const CATEGORIES = [
   { id: "sides", label: "Sides" },
   { id: "accompaniments", label: "Accompaniments" },
 ] as const;
+
+/** Desserts are a Shop category of their own. Kept out of CATEGORIES so the header menus stay unchanged, and never part of a meal bundle. */
+export const DESSERT_CATEGORY = "desserts";
+/** Drinks work the same way as desserts: their own Shop category, never in a meal bundle, no spice level and no Veg / Non-Veg. */
+export const DRINK_CATEGORY = "drinks";
+export const SHOP_CATEGORIES = [...CATEGORIES, { id: DESSERT_CATEGORY, label: "Desserts" }, { id: DRINK_CATEGORY, label: "Drinks" }] as const;
+
+/** Starters and Rice & Naan both live in the "sides" category, so they are told apart by dish name. */
+export const STARTER_PATTERN = /bhaji|samosa|pakora|tikki|kabab|kebab/i;
+export const RICE_NAAN_PATTERN = /rice|naan/i;
+
+type MenuDish = { category: string; name: string };
+
+/**
+ * Menu page category chips: the same eight groups as the home page "Enjoy your favorite dishes" circles.
+ * A filter without a `match` shows "Soon", as on the home page.
+ */
+export const MENU_FILTERS: { id: string; label: string; match?: (p: MenuDish) => boolean }[] = [
+  { id: "chicken", label: "Chicken", match: (p) => p.category === "chicken" },
+  { id: "lamb", label: "Lamb", match: (p) => p.category === "lamb" },
+  { id: "vegetarian", label: "Vegetarian", match: (p) => p.category === "vegetarian" },
+  { id: "starters", label: "Starters", match: (p) => p.category === "sides" && STARTER_PATTERN.test(p.name) },
+  { id: "rice-naan", label: "Rice & Naan", match: (p) => p.category === "sides" && RICE_NAAN_PATTERN.test(p.name) },
+  { id: DESSERT_CATEGORY, label: "Desserts", match: (p) => p.category === DESSERT_CATEGORY },
+  { id: DRINK_CATEGORY, label: "Drinks", match: (p) => p.category === DRINK_CATEGORY },
+];
+
+/** The two Menu page dietary filters. */
+export const DIET_FILTERS = [
+  { id: "veg", label: "Vegetarian (Veg)" },
+  { id: "non-veg", label: "Non-Vegetarian (Non-Veg)" },
+] as const;
+
+/**
+ * Veg or Non-Veg, checked against every dish's ingredients. Vegetarian-tagged dishes contain no meat or fish;
+ * every other dish contains meat (chicken and lamb curries, and sides such as Chicken Pakora, Seekh Kabab and Qeema Naan).
+ * Desserts and drinks are never classified: they return null and appear under neither filter.
+ */
+export function vegClass(p: { category: string; dietary: string[] }): "veg" | "non-veg" | null {
+  if (p.category === DESSERT_CATEGORY || p.category === DRINK_CATEGORY) return null;
+  if (p.dietary.includes("vegetarian")) return "veg";
+  return "non-veg";
+}
 
 export const MAIN_CATEGORIES = ["chicken", "lamb", "vegetarian"];
 export const SIDE_CATEGORIES = ["sides", "accompaniments"];
@@ -191,6 +237,8 @@ export type AddressDTO = {
   city: string;
   postcode: string;
   isDefault: boolean;
+  /** Whether chilled delivery reaches this postcode (frozen goes UK-wide). */
+  chilled?: boolean;
 };
 
 export type SlotDTO = { id: string; label: string; remaining: number; available: boolean };
@@ -265,7 +313,7 @@ export function rangeLabel(range: Range): string {
 }
 
 export function categoryLabel(id: string): string {
-  return CATEGORIES.find((c) => c.id === id)?.label ?? id;
+  return (MENU_FILTERS.find((c) => c.id === id) ?? SHOP_CATEGORIES.find((c) => c.id === id))?.label ?? id;
 }
 
 export const WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];

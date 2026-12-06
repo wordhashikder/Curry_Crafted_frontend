@@ -3,14 +3,14 @@ import Link from "next/link";
 import { InfoCard } from "@/components/blocks";
 import { PageHero, RangeBadge, SampleNote } from "@/components/ui";
 import { getProducts } from "@/lib/catalog";
-import { getConfig } from "@/lib/config";
+import { frozenRangeEnabled, getConfig } from "@/lib/config";
 import { ALLERGENS, DIETARY } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Allergen & food information", description: "Allergens, ingredients, dietary and nutritional information for every Curry Crafted dish, plus storage and preparation guidance." };
 
 export default async function FoodInformationPage() {
-  const [products, config] = await Promise.all([getProducts(), getConfig()]);
+  const [products, config, frozenOn] = await Promise.all([getProducts(), getConfig(), frozenRangeEnabled()]);
   const sorted = [...products].sort((a, b) => a.range.localeCompare(b.range) || a.name.localeCompare(b.name));
   const keys = Object.keys(ALLERGENS);
   const withNutrition = sorted.filter((p) => p.nutrition);
@@ -157,12 +157,14 @@ export default async function FoodInformationPage() {
               <p>Refrigerate at 5°C or below as soon as your delivery arrives and eat by the use-by date on the pack.</p>
               <p>Once opened, eat within 24 hours. Suitable for home freezing on the day of delivery; use within one month and defrost fully in the fridge.</p>
             </InfoCard>
-            <InfoCard icon="snowflake" title="Frozen storage guidance">
-              <p>Place in the freezer on arrival and keep at -18°C or below until the best-before date.</p>
-              <p>If a product has defrosted, keep it refrigerated, use within 24 hours and do not refreeze.</p>
-            </InfoCard>
+            {frozenOn && (
+              <InfoCard icon="snowflake" title="Frozen storage guidance">
+                <p>Place in the freezer on arrival and keep at -18°C or below until the best-before date.</p>
+                <p>If a product has defrosted, keep it refrigerated, use within 24 hours and do not refreeze.</p>
+              </InfoCard>
+            )}
             <InfoCard icon="flame" title="Preparation instructions">
-              <p>Chilled mains heat in 4–5 minutes in the microwave or 6–8 minutes on the hob. Frozen mains cook from frozen in 8–9 minutes in the microwave or 35–40 minutes in the oven.</p>
+              <p>Chilled mains heat in 4–5 minutes in the microwave or 6–8 minutes on the hob.{frozenOn && " Frozen mains cook from frozen in 8–9 minutes in the microwave or 35–40 minutes in the oven."}</p>
               <p>Always check food is piping hot throughout. Dish-specific instructions are on each product page.</p>
             </InfoCard>
           </div>

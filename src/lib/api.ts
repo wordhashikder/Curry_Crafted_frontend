@@ -1,13 +1,10 @@
 import { headers } from "next/headers";
-import { parseCookies } from "@/server/cookies";
-import { handleApi } from "@/server/handler";
+import { backendUrl } from "./backend";
 
 /*
- * Server-side client for the storefront API, used by server components.
- * The API runs in-process (see src/server), so there is no network hop and no
- * separate service to start. The visitor's cookies are passed along so the API
- * can identify the session; the response shapes are identical to the browser's
- * `/api/*` calls, which are served by app/api/[...path]/route.ts.
+ * Server-side client for the FastAPI backend, used by server components.
+ * The visitor's cookies (and their address, for fair rate limiting) are passed along so the backend can
+ * identify the session. Response shapes are identical to the browser's `/api/*` calls.
  */
 
 export class ApiError extends Error {
@@ -21,17 +18,38 @@ export class ApiError extends Error {
 
 type Options = { method?: string; body?: unknown; session?: boolean };
 
+const FORWARDED = ["x-forwarded-for", "x-real-ip", "x-forwarded-proto", "x-forwarded-host", "user-agent"];
+
 export async function apiRequest<T = Record<string, unknown>>(path: string, opts: Options = {}): Promise<{ ok: boolean; status: number; data: T }> {
-  const [pathname, search = ""] = path.split("?");
-  const cookies = opts.session === false ? {} : parseCookies((await headers()).get("cookie"));
-  const res = await handleApi({
-    method: opts.method ?? (opts.body !== undefined ? "POST" : "GET"),
-    path: pathname,
-    query: new URLSearchParams(search),
-    body: opts.body,
-    cookies,
-  });
-  return { ok: res.status >= 200 && res.status < 300, status: res.status, data: res.data as T };
+  const incoming = await headers();
+  const outgoing = new Headers({ accept: "application/json" });
+  for (const name of FORWARDED) {
+    const value = incoming.get(name);
+    if (value) outgoing.set(name, value);
+  }
+  if (!outgoing.has("x-forwarded-host") && incoming.get("host")) outgoing.set("x-forwarded-host", incoming.get("host")!);
+  if (opts.session !== false) {
+    const cookie = incoming.get("cookie");
+    if (cookie) outgoing.set("cookie", cookie);
+  }
+  if (opts.body !== undefined) outgoing.set("content-type", "application/json");
+  // Marks this as a server-side call from the website (exempt from per-visitor rate limits).
+  if (process.env.INTERNAL_API_KEY) outgoing.set("x-internal-key", process.env.INTERNAL_API_KEY);
+
+  let res: Response;
+  try {
+    res = await fetch(backendUrl(path), {
+      method: opts.method ?? (opts.body !== undefined ? "POST" : "GET"),
+      headers: outgoing,
+      body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined,
+      cache: "no-store",
+    });
+  } catch (error) {
+    console.error("[api] backend unreachable:", (error as Error).message);
+    return { ok: false, status: 503, data: { error: "Our kitchen systems are offline for a moment. Please try again shortly." } as T };
+  }
+  const data = (await res.json().catch(() => ({ error: "Something went wrong. Please try again." }))) as T;
+  return { ok: res.ok, status: res.status, data };
 }
 
 export async function getJson<T>(path: string, opts: Options = {}): Promise<T> {

@@ -4,15 +4,21 @@ import { InfoCard } from "@/components/blocks";
 import { PostcodeChecker } from "@/components/postcode";
 import { SchedulePreview } from "@/components/schedule";
 import { Eyebrow, PageHero, RangeBadge, SampleNote } from "@/components/ui";
-import { getConfig } from "@/lib/config";
+import { frozenRangeEnabled, getConfig } from "@/lib/config";
 import { getFrozenRestrictions } from "@/lib/orders";
 import { formatPrice, hourLabel, listWeekdays } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
-export const metadata: Metadata = { title: "Delivery information & policy", description: "Chilled delivery to selected postcodes and frozen delivery UK-wide: coverage, charges, minimum orders, cut-offs and scheduling." };
+export async function generateMetadata(): Promise<Metadata> {
+  const description = (await frozenRangeEnabled())
+    ? "Chilled delivery to selected postcodes and frozen delivery UK-wide: coverage, charges, minimum orders, cut-offs and scheduling."
+    : "Chilled delivery to selected postcodes: coverage, charges, minimum orders, cut-offs and scheduling.";
+  return { title: "Delivery information & policy", description };
+}
 
 export default async function DeliveryPage() {
-  const [c, restrictions] = await Promise.all([getConfig(), getFrozenRestrictions()]);
+  // frozenOn = the admin dashboard's Frozen range switch. Off: this page only describes chilled delivery.
+  const [c, restrictions, frozenOn] = await Promise.all([getConfig(), getFrozenRestrictions(), frozenRangeEnabled()]);
   const { chilled, frozen } = c.delivery;
   const cs = c.chilledSchedule;
   const fs = c.frozenSchedule;
@@ -22,7 +28,11 @@ export default async function DeliveryPage() {
 
   return (
     <>
-      <PageHero crumbs={[{ label: "Home", href: "/" }, { label: "Delivery Information" }]} eyebrow="Delivery information & policy" title={<>Two Ranges. <em className="text-gold-metal">Two Ways to Deliver.</em></>} intro="Chilled meals are delivered by our own refrigerated service to selected postcodes. Frozen meals are sent UK-wide by tracked courier. Here's exactly how each works." />
+      {frozenOn ? (
+        <PageHero crumbs={[{ label: "Home", href: "/" }, { label: "Delivery Information" }]} eyebrow="Delivery information & policy" title={<>Two Ranges. <em className="text-gold-metal">Two Ways to Deliver.</em></>} intro="Chilled meals are delivered by our own refrigerated service to selected postcodes. Frozen meals are sent UK-wide by tracked courier. Here's exactly how each works." />
+      ) : (
+        <PageHero crumbs={[{ label: "Home", href: "/" }, { label: "Delivery Information" }]} eyebrow="Delivery information & policy" title={<>How Chilled <em className="text-gold-metal">Delivery Works.</em></>} intro="Chilled meals are delivered by our own refrigerated service to selected postcodes. Here's exactly how it works." />
+      )}
 
       <section className="container-x relative z-10 -mt-8" aria-labelledby="coverage-heading">
         <div className="grid gap-6 rounded-[2rem] bg-white p-6 shadow-[var(--shadow-lift)] ring-1 ring-gold-muted/30 md:p-9 lg:grid-cols-12 lg:gap-10">
@@ -44,18 +54,18 @@ export default async function DeliveryPage() {
                 <tr className="border-b border-forest/15">
                   <th scope="col" className="w-1/4 px-5 py-5 text-left text-xs font-semibold uppercase tracking-wider text-charcoal/60">&nbsp;</th>
                   <th scope="col" className="px-5 py-5 text-left"><RangeBadge range="chilled" /></th>
-                  <th scope="col" className="px-5 py-5 text-left"><RangeBadge range="frozen" /></th>
+                  {frozenOn && <th scope="col" className="px-5 py-5 text-left"><RangeBadge range="frozen" /></th>}
                 </tr>
               </thead>
               <tbody className="[&_td]:px-5 [&_td]:py-4 [&_td]:align-top [&_td]:leading-relaxed [&_td]:text-charcoal/85 [&_th]:px-5 [&_th]:py-4 [&_th]:text-left [&_th]:align-top [&_th]:font-semibold [&_th]:text-forest [&_tr]:border-b [&_tr]:border-forest/5">
-                <tr><th scope="row">Delivery coverage</th><td>Selected postcodes only, validated at checkout</td><td>UK-wide, subject to the restrictions below</td></tr>
-                <tr><th scope="row">Delivery method</th><td>Curry Crafted refrigerated delivery</td><td>Tracked courier in insulated packaging</td></tr>
-                <tr><th scope="row">Minimum order value</th><td>{formatPrice(chilled.minOrderPence)}</td><td>{formatPrice(frozen.minOrderPence)}</td></tr>
-                <tr><th scope="row">Delivery charge</th><td>{formatPrice(chilled.chargePence)}{chilled.freeOverPence !== null && <>; free over {formatPrice(chilled.freeOverPence)}</>}</td><td>{formatPrice(frozen.chargePence)}{frozen.freeOverPence !== null && <>; free over {formatPrice(frozen.freeOverPence)}</>}{surcharge.length > 0 && "; remote-area surcharge may apply"}</td></tr>
-                <tr><th scope="row">Delivery days</th><td>{listWeekdays(cs.deliveryWeekdays)}</td><td>Dispatched {listWeekdays(fs.dispatchWeekdays)}; arrives {transit} working day{fs.transitDaysMax === 1 ? "" : "s"} later</td></tr>
-                <tr><th scope="row">Time slots</th><td>{cs.slots.map((s) => s.label).join(", ")}</td><td>None. Courier delivery during the day.</td></tr>
-                <tr><th scope="row">Order cut-off</th><td>{hourLabel(cs.cutoffHour)}, {cs.cutoffDaysBefore} day{cs.cutoffDaysBefore === 1 ? "" : "s"} before delivery</td><td>{hourLabel(fs.cutoffHour)} on the dispatch day</td></tr>
-                <tr className="!border-0"><th scope="row">Booking ahead</th><td>Up to {cs.horizonDays} days in advance</td><td>Sent on the next available dispatch day</td></tr>
+                <tr><th scope="row">Delivery coverage</th><td>Selected postcodes only, validated at checkout</td>{frozenOn && <td>UK-wide, subject to the restrictions below</td>}</tr>
+                <tr><th scope="row">Delivery method</th><td>Curry Crafted refrigerated delivery</td>{frozenOn && <td>Tracked courier in insulated packaging</td>}</tr>
+                <tr><th scope="row">Minimum order value</th><td>{formatPrice(chilled.minOrderPence)}</td>{frozenOn && <td>{formatPrice(frozen.minOrderPence)}</td>}</tr>
+                <tr><th scope="row">Delivery charge</th><td>{formatPrice(chilled.chargePence)}{chilled.freeOverPence !== null && <>; free over {formatPrice(chilled.freeOverPence)}</>}</td>{frozenOn && <td>{formatPrice(frozen.chargePence)}{frozen.freeOverPence !== null && <>; free over {formatPrice(frozen.freeOverPence)}</>}{surcharge.length > 0 && "; remote-area surcharge may apply"}</td>}</tr>
+                <tr><th scope="row">Delivery days</th><td>{listWeekdays(cs.deliveryWeekdays)}</td>{frozenOn && <td>Dispatched {listWeekdays(fs.dispatchWeekdays)}; arrives {transit} working day{fs.transitDaysMax === 1 ? "" : "s"} later</td>}</tr>
+                <tr><th scope="row">Time slots</th><td>{cs.slots.map((s) => s.label).join(", ")}</td>{frozenOn && <td>None. Courier delivery during the day.</td>}</tr>
+                <tr><th scope="row">Order cut-off</th><td>{hourLabel(cs.cutoffHour)}, {cs.cutoffDaysBefore} day{cs.cutoffDaysBefore === 1 ? "" : "s"} before delivery</td>{frozenOn && <td>{hourLabel(fs.cutoffHour)} on the dispatch day</td>}</tr>
+                <tr className="!border-0"><th scope="row">Booking ahead</th><td>Up to {cs.horizonDays} days in advance</td>{frozenOn && <td>Sent on the next available dispatch day</td>}</tr>
               </tbody>
             </table>
           </div>
@@ -67,8 +77,12 @@ export default async function DeliveryPage() {
             <h2 id="schedule-heading" className="display text-3xl text-forest md:text-4xl">Delivery scheduling</h2>
             <div className="mt-5 space-y-4 text-base leading-relaxed text-charcoal/85">
               <p>At checkout you choose a delivery day and time slot for chilled meals. Slots that are fully booked, or whose order cut-off has passed, can&apos;t be selected.</p>
-              <p>Frozen meals don&apos;t use time slots. You&apos;ll see the next dispatch day and an estimated delivery date before you pay.</p>
-              <p className="rounded-2xl bg-sage p-4 text-sm"><strong className="text-forest">Ordering both ranges?</strong> Chilled and frozen items are fulfilled separately. Each has its own minimum order and delivery charge, and they may arrive on different days.</p>
+              {frozenOn && (
+                <>
+                  <p>Frozen meals don&apos;t use time slots. You&apos;ll see the next dispatch day and an estimated delivery date before you pay.</p>
+                  <p className="rounded-2xl bg-sage p-4 text-sm"><strong className="text-forest">Ordering both ranges?</strong> Chilled and frozen items are fulfilled separately. Each has its own minimum order and delivery charge, and they may arrive on different days.</p>
+                </>
+              )}
             </div>
           </div>
           <div className="lg:col-span-7"><SchedulePreview /></div>
@@ -80,6 +94,8 @@ export default async function DeliveryPage() {
             <InfoCard icon="drop" title="Chilled postcode restrictions">
               <p>Chilled food must stay refrigerated in transit, so it&apos;s only available where our own service delivers. Chilled items can&apos;t be added to the basket, or checked out, for a postcode outside that area.</p>
             </InfoCard>
+            {frozenOn && (
+            <>
             <InfoCard icon="snowflake" title="Frozen surcharge areas">
               {surcharge.length ? (
                 <>
@@ -96,13 +112,15 @@ export default async function DeliveryPage() {
                 </>
               ) : <p>No excluded areas are currently configured.</p>}
             </InfoCard>
+            </>
+            )}
           </div>
         </section>
 
         <section aria-labelledby="day-heading" className="rounded-3xl bg-sage p-6 md:p-9">
           <h2 id="day-heading" className="display text-3xl text-forest">On delivery day</h2>
           <ul className="mt-5 grid gap-4 text-sm leading-relaxed text-charcoal/85 md:grid-cols-3">
-            <li><strong className="block text-forest">Someone should be in</strong>Chilled and frozen food needs to go straight into the fridge or freezer when it arrives.</li>
+            <li><strong className="block text-forest">Someone should be in</strong>{frozenOn ? "Chilled and frozen food needs to go straight into the fridge or freezer when it arrives." : "Chilled food needs to go straight into the fridge when it arrives."}</li>
             <li><strong className="block text-forest">Check your order</strong>Check the pack labels for use-by dates, ingredients and allergens before eating.</li>
             <li><strong className="block text-forest">Something not right?</strong>Please <Link href="/contact" className="font-semibold text-forest underline underline-offset-4">contact us</Link> as soon as possible. See our <Link href="/legal/returns" className="font-semibold text-forest underline underline-offset-4">Returns / Cancellation Policy</Link>.</li>
           </ul>

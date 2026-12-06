@@ -4,6 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { formatPrice, type GroupSummary, type QuoteLine } from "@/lib/types";
 import { QuantitySelector, useDialog } from "./client-ui";
+import { useFrozenRange } from "./site-settings";
 import { useStore } from "./store";
 import { Icon, RangeBadge, btn, cx } from "./ui";
 
@@ -69,6 +70,7 @@ export function LineItem({ line, compact = false, onNavigate }: { line: QuoteLin
 
 export function GroupHeader({ group, compact = false }: { group: GroupSummary; compact?: boolean }) {
   const { requestPostcode } = useStore();
+  const frozenOn = useFrozenRange();
   const title = group.range === "chilled" ? "Chilled Meals" : "Frozen Meals";
   const bad = group.status !== "ok";
   const pct = group.minOrderPence > 0 ? Math.min(100, Math.round((group.subtotalPence / group.minOrderPence) * 100)) : 100;
@@ -90,7 +92,7 @@ export function GroupHeader({ group, compact = false }: { group: GroupSummary; c
           <Icon name="pin" className="h-4 w-4" /> Check postcode
         </button>
       )}
-      {group.status === "ineligible" && group.range === "chilled" && (
+      {frozenOn && group.status === "ineligible" && group.range === "chilled" && (
         <Link href="/frozen" className="mt-2 inline-flex items-center gap-1.5 text-xs font-semibold text-forest underline underline-offset-4">
           Browse the frozen range instead <Icon name="arrow-right" className="h-3.5 w-3.5" />
         </Link>
@@ -126,20 +128,23 @@ export function GroupHeader({ group, compact = false }: { group: GroupSummary; c
 }
 
 export function EmptyBasket({ onNavigate }: { onNavigate?: () => void }) {
+  const frozenOn = useFrozenRange();
   return (
     <div className="flex flex-col items-center px-6 py-14 text-center">
       <span className="grid h-20 w-20 place-items-center rounded-tile bg-sage text-forest">
         <Icon name="bag" className="h-9 w-9" />
       </span>
       <p className="display mt-6 text-3xl text-forest">Your basket is empty</p>
-      <p className="mt-2 max-w-xs text-sm leading-relaxed text-charcoal/70">Fill it with chilled meals for this week, or stock the freezer for whenever you need them.</p>
+      <p className="mt-2 max-w-xs text-sm leading-relaxed text-charcoal/70">{frozenOn ? "Fill it with chilled meals for this week, or stock the freezer for whenever you need them." : "Fill it with chilled meals for this week."}</p>
       <div className="mt-7 flex w-full max-w-xs flex-col gap-3">
         <Link href="/chilled" onClick={onNavigate} className={btn("primary")}>
           Explore chilled meals
         </Link>
-        <Link href="/frozen" onClick={onNavigate} className={btn("outline")}>
-          Discover the frozen range
-        </Link>
+        {frozenOn && (
+          <Link href="/frozen" onClick={onNavigate} className={btn("outline")}>
+            Discover the frozen range
+          </Link>
+        )}
       </div>
     </div>
   );

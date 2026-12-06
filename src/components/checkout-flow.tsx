@@ -8,6 +8,7 @@ import { formatPrice, type AddressDTO } from "@/lib/types";
 import { OrderTotals } from "./basket-view";
 import type { PickupPoint } from "./order-summary";
 import { ChilledSlotPicker, FrozenEstimate, ScheduleSkeleton, useSchedule, type SlotChoice } from "./schedule";
+import { useFrozenRange } from "./site-settings";
 import { useStore } from "./store";
 import { Field, Icon, Notice, RangeBadge, btn, cx, inputClass } from "./ui";
 
@@ -44,6 +45,7 @@ export function CheckoutFlow({ stripeEnabled, guestCheckout, savedAddresses, pay
   stripeEnabled: boolean; guestCheckout: boolean; savedAddresses: AddressDTO[]; paymentCancelled: boolean }) {
   const router = useRouter();
   const { hydrated, user, lines, quote, setQuote, quoteLoading, checkPostcode, postcode, removeLine, promoCode, redeemPoints, clearCart, toast, fulfilment } = useStore();
+  const frozenOn = useFrozenRange();
   const [schedule, reloadSchedule] = useSchedule();
   const collecting = fulfilment === "collection";
   const steps = collecting ? COLLECT_STEPS : STEPS;
@@ -504,7 +506,7 @@ export function CheckoutFlow({ stripeEnabled, guestCheckout, savedAddresses, pay
                       <button type="button" onClick={() => removeRange(stepError)} className={btn("danger", "sm")}>
                         Remove {stepError} items and continue
                       </button>
-                      {stepError === "chilled" && (
+                      {stepError === "chilled" && frozenOn && (
                         <Link href="/frozen" className={btn("outline", "sm")}>
                           Shop frozen instead
                         </Link>

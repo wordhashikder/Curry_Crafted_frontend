@@ -6,6 +6,7 @@ import { useState } from "react";
 import { formatPrice, type ProductDTO } from "@/lib/types";
 import { QuantitySelector } from "./client-ui";
 import { AddButton } from "./product-card";
+import { useFrozenRange } from "./site-settings";
 import { useStore } from "./store";
 import { Icon, RangeBadge, btn, cx } from "./ui";
 
@@ -50,6 +51,7 @@ export function Gallery({ images, name, available }: { images: string[]; name: s
 
 function DeliveryBlock({ product }: { product: ProductDTO }) {
   const { postcode, requestPostcode } = useStore();
+  const frozenOn = useFrozenRange();
   if (product.range === "chilled") {
     const state = !postcode ? "unknown" : postcode.chilled ? "yes" : "no";
     return (
@@ -67,13 +69,13 @@ function DeliveryBlock({ product }: { product: ProductDTO }) {
             <p className="mt-1 text-charcoal/80">
               {state === "unknown" && "We'll confirm your postcode before this dish goes in your basket. You choose the delivery day and time slot at checkout."}
               {state === "yes" && "Delivered by our refrigerated service on the day and time slot you choose at checkout."}
-              {state === "no" && "This dish can't be delivered to your postcode. Our frozen range is delivered UK-wide and uses the same recipes."}
+              {state === "no" && (frozenOn ? "This dish can't be delivered to your postcode. Our frozen range is delivered UK-wide and uses the same recipes." : "This dish can't be delivered to your postcode.")}
             </p>
             <div className="mt-3 flex flex-wrap gap-x-5 gap-y-2">
               <button type="button" onClick={() => requestPostcode()} className="font-semibold text-forest underline underline-offset-4">
                 {postcode ? "Change postcode" : "Check your postcode"}
               </button>
-              {state === "no" && (
+              {state === "no" && frozenOn && (
                 <Link href="/frozen" className="font-semibold text-forest underline underline-offset-4">
                   Shop frozen instead
                 </Link>
@@ -175,7 +177,7 @@ export function PurchasePanel({ product, collect = false }: { product: ProductDT
       <div className="mt-6">{collect ? <CollectionBlock /> : <DeliveryBlock product={product} />}</div>
 
       {/* Sticky add-to-basket on small screens */}
-      <div className="fixed inset-x-0 bottom-0 z-30 border-t border-forest/10 bg-white/95 p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur lg:hidden">
+      <div className="above-bottom-nav fixed inset-x-0 bottom-0 z-30 border-t border-forest/10 bg-white/95 p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur lg:hidden">
         <div className="flex items-center gap-3">
           <div className="min-w-0 flex-1">
             <p className="truncate text-sm font-semibold text-forest">{product.name}</p>

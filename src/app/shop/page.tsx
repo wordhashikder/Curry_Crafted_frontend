@@ -3,16 +3,20 @@ import Link from "next/link";
 import { Catalogue } from "@/components/catalogue";
 import { Icon, PageHero, btn } from "@/components/ui";
 import { getProducts } from "@/lib/catalog";
+import { frozenRangeEnabled } from "@/lib/config";
 import { categoryLabel } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
-export const metadata: Metadata = { title: "Shop all chilled & frozen meals" };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await frozenRangeEnabled()) ? "Shop all chilled & frozen meals" : "Shop all chilled meals" };
+}
 
 export default async function ShopPage({ searchParams }: { searchParams: Promise<{ category?: string; q?: string; range?: string }> }) {
   const sp = await searchParams;
-  const products = await getProducts();
+  // frozenOn = the admin dashboard's Frozen range switch. Off: only chilled dishes are listed.
+  const [products, frozenOn] = await Promise.all([getProducts(), frozenRangeEnabled()]);
   const category = sp.category ?? "all";
-  const range = sp.range === "chilled" || sp.range === "frozen" ? sp.range : "all";
+  const range = sp.range === "chilled" || (sp.range === "frozen" && frozenOn) ? sp.range : "all";
   return (
     <>
       <PageHero
@@ -24,7 +28,7 @@ export default async function ShopPage({ searchParams }: { searchParams: Promise
             Shop <em className="text-gold-metal">Every Dish.</em>
           </>
         }
-        intro="Curries, sides and accompaniments from our kitchen. Every dish is clearly marked Chilled or Frozen, because the two ranges are delivered differently."
+        intro={frozenOn ? "Curries, sides and accompaniments from our kitchen. Every dish is clearly marked Chilled or Frozen, because the two ranges are delivered differently." : "Curries, sides and accompaniments from our kitchen, cooked in small batches and delivered chilled."}
       >
         <div className="mt-8 flex flex-col items-start gap-3 sm:flex-row sm:items-center sm:gap-5">
           <Link href="/collect" className={btn("outline-light", "lg")}>

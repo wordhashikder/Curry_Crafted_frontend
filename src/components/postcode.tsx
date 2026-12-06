@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useState, type FormEvent } from "react";
 import { formatPrice } from "@/lib/types";
 import { Modal } from "./client-ui";
+import { useFrozenRange } from "./site-settings";
 import { useStore } from "./store";
 import { Icon, RangeBadge, btn, cx } from "./ui";
 
@@ -128,6 +129,8 @@ export function PostcodeChecker({ tone = "light", id = "postcode-check", showTil
   const form = usePostcodeForm();
   const { postcode, editing, setEditing } = form;
   const showForm = !postcode || editing;
+  // Frozen tiles only while the admin has the Frozen range switched on.
+  const frozenOn = useFrozenRange();
 
   return (
     <div>
@@ -146,7 +149,7 @@ export function PostcodeChecker({ tone = "light", id = "postcode-check", showTil
       )}
 
       {showTiles && (
-        <div className="mt-5 grid gap-4 sm:grid-cols-2">
+        <div className={cx("mt-5 grid gap-4", frozenOn && "sm:grid-cols-2")}>
           {postcode && !editing ? (
             <>
               <RangeTile
@@ -162,6 +165,7 @@ export function PostcodeChecker({ tone = "light", id = "postcode-check", showTil
                 href={postcode.chilled ? "/chilled" : undefined}
                 cta="Explore chilled meals"
               />
+              {frozenOn && (
               <RangeTile
                 tone={tone}
                 range="frozen"
@@ -175,17 +179,26 @@ export function PostcodeChecker({ tone = "light", id = "postcode-check", showTil
                 href={postcode.frozen ? "/frozen" : undefined}
                 cta={postcode.chilled ? "Explore frozen range" : "Shop frozen instead"}
               />
+              )}
             </>
           ) : (
             <>
               <RangeTile tone={tone} range="chilled" state="unknown" title="Selected postcodes only" body="Chilled meals travel in our own refrigerated delivery service, so they're available in the areas we cover. Enter your postcode to find out." />
-              <RangeTile tone={tone} range="frozen" state="unknown" title="Delivered UK-wide" body="Frozen meals are sent by tracked courier across the UK. A small number of remote postcodes carry a surcharge or can't be reached." />
+              {frozenOn && <RangeTile tone={tone} range="frozen" state="unknown" title="Delivered UK-wide" body="Frozen meals are sent by tracked courier across the UK. A small number of remote postcodes carry a surcharge or can't be reached." />}
             </>
           )}
         </div>
       )}
       <p className={cx("mt-4 text-xs leading-relaxed", tone === "dark" ? "text-cream/55" : "text-charcoal/60")}>
-        Preview coverage is sample data. Try <strong>DY9 8DU</strong> (chilled and frozen) or <strong>EH1 1YZ</strong> (frozen only).
+        {frozenOn ? (
+          <>
+            Preview coverage is sample data. Try <strong>DY9 8DU</strong> (chilled and frozen) or <strong>EH1 1YZ</strong> (frozen only).
+          </>
+        ) : (
+          <>
+            Preview coverage is sample data. Try <strong>DY9 8DU</strong> (chilled) or <strong>EH1 1YZ</strong> (outside the chilled area).
+          </>
+        )}
       </p>
     </div>
   );
@@ -194,6 +207,7 @@ export function PostcodeChecker({ tone = "light", id = "postcode-check", showTil
 /** Opens whenever a chilled purchase is attempted before a postcode has been validated. */
 export function PostcodeModal() {
   const { postcodePrompt, closePostcodePrompt, toast, postcode } = useStore();
+  const frozenOn = useFrozenRange();
   const [declined, setDeclined] = useState<string | null>(null);
   const pending = postcodePrompt.pending;
 
@@ -209,7 +223,8 @@ export function PostcodeModal() {
         close();
       } else setDeclined("pending");
     } else {
-      toast(chilled ? "Chilled and frozen delivery are both available for your postcode." : "Frozen delivery is available for your postcode. Chilled delivery isn't available there yet.", "info");
+      if (frozenOn) toast(chilled ? "Chilled and frozen delivery are both available for your postcode." : "Frozen delivery is available for your postcode. Chilled delivery isn't available there yet.", "info");
+      else toast(chilled ? "Chilled delivery is available for your postcode." : "Chilled delivery isn't available for your postcode yet.", "info");
       close();
     }
   });
@@ -236,7 +251,10 @@ export function PostcodeModal() {
       ) : (
         <div>
           <p className="mb-5 text-sm leading-relaxed text-charcoal/80">
-            {postcodePrompt.reason ?? "Enter your postcode and we'll show which Curry Crafted meals are available in your area. Chilled is delivered to selected postcodes; frozen is delivered UK-wide."}
+            {postcodePrompt.reason ??
+              (frozenOn
+                ? "Enter your postcode and we'll show which Curry Crafted meals are available in your area. Chilled is delivered to selected postcodes; frozen is delivered UK-wide."
+                : "Enter your postcode and we'll show which Curry Crafted meals are available in your area. Chilled is delivered to selected postcodes.")}
           </p>
           <PostcodeFields form={form} tone="light" id="postcode-modal" />
           <p className="text-xs text-charcoal/60">

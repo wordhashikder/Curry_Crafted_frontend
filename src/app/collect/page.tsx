@@ -2,14 +2,17 @@ import type { Metadata } from "next";
 import { Catalogue } from "@/components/catalogue";
 import { Icon, PageHero } from "@/components/ui";
 import { getProducts } from "@/lib/catalog";
-import { getConfig } from "@/lib/config";
+import { frozenRangeEnabled, getConfig } from "@/lib/config";
 import { categoryLabel, listWeekdays } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
-export const metadata: Metadata = {
-  title: "Click & Collect",
-  description: "Order online, pay securely and collect your chilled and frozen curries straight from our kitchen. No postcode needed.",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const frozenOn = await frozenRangeEnabled();
+  return {
+    title: "Click & Collect",
+    description: `Order online, pay securely and collect your ${frozenOn ? "chilled and frozen" : "chilled"} curries straight from our kitchen. No postcode needed.`,
+  };
+}
 
 /*
  * Click & Collect: the same menu as /shop, without the delivery postcode rules.
@@ -17,10 +20,10 @@ export const metadata: Metadata = {
  */
 export default async function CollectPage({ searchParams }: { searchParams: Promise<{ category?: string; q?: string; range?: string }> }) {
   const sp = await searchParams;
-  const [products, config] = await Promise.all([getProducts(), getConfig()]);
+  const [products, config, frozenOn] = await Promise.all([getProducts(), getConfig(), frozenRangeEnabled()]);
   const { collection, contact } = config;
   const category = sp.category ?? "all";
-  const range = sp.range === "chilled" || sp.range === "frozen" ? sp.range : "all";
+  const range = sp.range === "chilled" || (sp.range === "frozen" && frozenOn) ? sp.range : "all";
 
   const steps = [
     { icon: "bag", title: "Add to basket", body: "Choose any dish from the full menu. No postcode needed." },

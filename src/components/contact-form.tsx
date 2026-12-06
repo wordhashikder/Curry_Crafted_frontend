@@ -1,11 +1,14 @@
 "use client";
 
 import { useRef, useState, type FormEvent } from "react";
+import { useFrozenRange } from "./site-settings";
 import { Field, Icon, Notice, btn, cx, inputClass } from "./ui";
 
 const TOPICS = ["General enquiry", "An existing order", "Chilled delivery", "Frozen delivery", "Allergens & food information", "Rewards & referrals", "Something else"];
 
 export function ContactForm() {
+  // "Frozen delivery" is only offered as a topic while the Frozen range is switched on.
+  const topics = useFrozenRange() ? TOPICS : TOPICS.filter((t) => t !== "Frozen delivery");
   const [form, setForm] = useState({ name: "", email: "", topic: TOPICS[0], message: "" });
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [state, setState] = useState<"idle" | "loading" | "done">("idle");
@@ -69,7 +72,7 @@ export function ContactForm() {
       <Field label="What's it about?" htmlFor="c-topic" className="sm:col-span-2">
         <div className="relative">
           <select id="c-topic" value={form.topic} onChange={(e) => setForm({ ...form, topic: e.target.value })} className={cx(inputClass, "appearance-none pr-11")}>
-            {TOPICS.map((t) => <option key={t}>{t}</option>)}
+            {topics.map((t) => <option key={t}>{t}</option>)}
           </select>
           <Icon name="chevron-down" className="pointer-events-none absolute right-4 top-1/2 h-4 w-4 -translate-y-1/2 text-forest" />
         </div>

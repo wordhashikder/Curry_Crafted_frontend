@@ -5,17 +5,20 @@ import Link from "next/link";
 import { SectionHeading } from "@/components/blocks";
 import { Reveal } from "@/components/client-ui";
 import { Breadcrumbs, Eyebrow, Icon, SampleNote, btn } from "@/components/ui";
+import { frozenRangeEnabled } from "@/lib/config";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Our story", description: "How Curry Crafted cooks: small batches, whole spices, and food prepared ahead so it's ready when you are." };
 
-const PILLARS = [
+const pillars = (frozenOn: boolean) => [
   { icon: "sparkle", title: "Food philosophy", body: "Curry is slow food. We build flavour in layers: spices bloomed in oil, onions taken properly brown, sauces reduced until they coat the spoon. Nothing is rushed, and nothing is there to pad a dish out." },
   { icon: "shield", title: "Product quality", body: "Every dish is cooked in small batches so each pan gets the attention it needs. We taste as we go, and a batch that isn't right doesn't leave the kitchen." },
-  { icon: "flame", title: "Preparation approach", body: "Once a dish is at its best we stop the clock. Chilled meals are cooled rapidly and packed for the days ahead; frozen meals are frozen within hours of cooking so they taste freshly made when you heat them." },
+  { icon: "flame", title: "Preparation approach", body: frozenOn ? "Once a dish is at its best we stop the clock. Chilled meals are cooled rapidly and packed for the days ahead; frozen meals are frozen within hours of cooking so they taste freshly made when you heat them." : "Once a dish is at its best we stop the clock. Chilled meals are cooled rapidly and packed for the days ahead, so they taste freshly made when you heat them." },
 ];
 
-export default function OurStoryPage() {
+export default async function OurStoryPage() {
+  // frozenOn = the admin dashboard's Frozen range switch. Off: the story only talks about chilled meals.
+  const frozenOn = await frozenRangeEnabled();
   return (
     <>
       <section className="on-dark relative overflow-hidden bg-forest text-cream">
@@ -37,7 +40,7 @@ export default function OurStoryPage() {
         </Reveal>
         <Reveal delay={120} className="space-y-6 text-lg leading-relaxed text-charcoal/85 lg:col-span-6 lg:col-start-7">
           <p>The curries people remember are rarely quick. They take patience at the stove: time for spices to open up, for meat to soften, for a sauce to come together. That is exactly the time most of us don&apos;t have on a weeknight.</p>
-          <p>So we built a kitchen around doing that work in advance. You order ahead, we cook to order, and your meals arrive chilled for the week or frozen for whenever. All that&apos;s left is a few minutes of heating and somewhere comfortable to sit.</p>
+          <p>So we built a kitchen around doing that work in advance. You order ahead, we cook to order, and your meals arrive {frozenOn ? "chilled for the week or frozen for whenever" : "chilled for the week ahead"}. All that&apos;s left is a few minutes of heating and somewhere comfortable to sit.</p>
           <p className="display text-3xl italic leading-snug text-forest">We&apos;re not a takeaway. We&apos;re the cooking you&apos;d do yourself, if you had the time.</p>
         </Reveal>
       </section>
@@ -45,7 +48,7 @@ export default function OurStoryPage() {
       <section className="bg-cream-dark/60 py-20 md:py-28">
         <div className="container-x">
           <div className="grid gap-6 md:grid-cols-3">
-            {PILLARS.map((p, i) => (
+            {pillars(frozenOn).map((p, i) => (
               <Reveal key={p.title} delay={i * 100} className="rounded-3xl bg-white p-8 shadow-[var(--shadow-card)]">
                 <span className="grid h-14 w-14 place-items-center rounded-tile bg-forest text-gold"><Icon name={p.icon} className="h-6 w-6" /></span>
                 <h2 className="display mt-6 text-3xl text-forest">{p.title}</h2>
@@ -78,7 +81,7 @@ export default function OurStoryPage() {
         <div className="mt-8 grid gap-8 lg:mt-12 lg:grid-cols-2">
           <Reveal className="relative aspect-[4/3] overflow-hidden rounded-[2rem]">
             <AmbientVideo src="/videos/unboxing.mp4" poster="/videos/unboxing-poster.jpg" alt="An insulated delivery box being opened to reveal sealed meal trays" sizes="(min-width: 1024px) 50vw, 100vw" />
-            <p className="on-dark absolute inset-x-0 bottom-0 bg-gradient-to-t from-forest/90 to-transparent p-6 pt-20 text-base font-medium text-cream">Packed to arrive at the right temperature, chilled or frozen.</p>
+            <p className="on-dark absolute inset-x-0 bottom-0 bg-gradient-to-t from-forest/90 to-transparent p-6 pt-20 text-base font-medium text-cream">{frozenOn ? "Packed to arrive at the right temperature, chilled or frozen." : "Packed to arrive chilled, at the right temperature."}</p>
           </Reveal>
           <Reveal delay={120} className="relative aspect-[4/3] overflow-hidden rounded-[2rem]">
             <Image src="/images/story-table.jpg" alt="A plated lamb curry with rice and naan by a window" fill sizes="(min-width: 1024px) 50vw, 100vw" className="object-cover" />

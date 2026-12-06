@@ -4,13 +4,16 @@ import { CollectionBanner, InfoCard } from "@/components/blocks";
 import { Catalogue } from "@/components/catalogue";
 import { SampleNote } from "@/components/ui";
 import { getProducts } from "@/lib/catalog";
-import { getConfig } from "@/lib/config";
+import { notFound } from "next/navigation";
+import { frozenRangeEnabled, getConfig } from "@/lib/config";
 import { formatPriceShort, hourLabel, listWeekdays } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Frozen collection", description: "Frozen curries, rice and sides delivered UK-wide by tracked courier." };
 
 export default async function FrozenPage() {
+  // The Frozen collection only exists while the admin has the Frozen range switched on.
+  if (!(await frozenRangeEnabled())) notFound();
   const [products, config] = await Promise.all([getProducts(), getConfig()]);
   const { frozenSchedule: f, delivery } = config;
   const transit = f.transitDaysMin === f.transitDaysMax ? `${f.transitDaysMin}` : `${f.transitDaysMin}–${f.transitDaysMax}`;

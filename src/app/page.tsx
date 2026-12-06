@@ -5,18 +5,20 @@ import { AmbientVideo } from "@/components/ambient-video";
 import { BundleCard, SectionHeading } from "@/components/blocks";
 import { Reveal } from "@/components/client-ui";
 import { HeroMedia } from "@/components/hero-media";
+import { MenuCategories } from "@/components/menu-categories";
 import { ChilledStatus, PostcodeChecker } from "@/components/postcode";
 import { ProductCard } from "@/components/product-card";
 import { SchedulePreview } from "@/components/schedule";
 import { Eyebrow, Icon, RangeBadge, btn } from "@/components/ui";
+import { WordsFromTheTable } from "@/components/words-from-the-table";
 import { getBundles, getProducts } from "@/lib/catalog";
-import { getConfig } from "@/lib/config";
+import { frozenRangeEnabled, getConfig } from "@/lib/config";
 import { testimonials } from "@/lib/testimonials";
 import { formatPrice, formatPriceShort, hourLabel, listWeekdays } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 
-function Hero() {
+function Hero({ frozen }: { frozen: boolean }) {
   return (
     <section id="hero" className="on-dark relative overflow-hidden bg-forest text-cream">
       <HeroMedia />
@@ -24,7 +26,7 @@ function Hero() {
       <div className="container-x relative grid items-center gap-2 pb-28 pt-[calc(min(78vw,34rem)*0.82)] lg:min-h-[calc(100svh-7.5rem)] lg:pb-40 lg:pt-16 lg:grid-cols-12 lg:gap-6">
         <div className="relative z-10 lg:col-span-6">
           <div className="fade-up" style={{ "--i": -2 } as CSSProperties}>
-            <Eyebrow tone="light" className="eyebrow-fit">Chilled &amp; frozen, made to order ahead</Eyebrow>
+            <Eyebrow tone="light" className="eyebrow-fit">{frozen ? "Chilled & frozen, made to order ahead" : "Chilled, made to order ahead"}</Eyebrow>
           </div>
           <h1 className="display mt-5 text-[clamp(2.75rem,8.2vw,6.6rem)] leading-[0.96] text-cream">
             <span className="hero-line" style={{ "--i": 0 } as CSSProperties}>
@@ -38,7 +40,7 @@ function Hero() {
             </span>
           </h1>
           <p className="fade-up mt-7 max-w-xl text-base leading-relaxed text-cream/85 md:text-lg" style={{ "--i": 4 } as CSSProperties}>
-            Discover handcrafted chilled meals and frozen favourites, prepared with care and delivered straight to your door.
+            {frozen ? "Discover handcrafted chilled meals and frozen favourites, prepared with care and delivered straight to your door." : "Discover handcrafted chilled meals, prepared with care and delivered straight to your door."}
           </p>
           <div className="fade-up mt-9 flex flex-col gap-3 sm:flex-row" style={{ "--i": 5 } as CSSProperties}>
             <Link href="/chilled" className={btn("gold", "lg", "group")}>
@@ -50,17 +52,19 @@ function Hero() {
               Click &amp; Collect
             </Link>
           </div>
-          <ul className="fade-up mt-12 grid max-w-xl grid-cols-3 gap-4 border-t border-cream/15 pt-6 text-xs leading-snug text-cream/75 sm:text-sm" style={{ "--i": 7 } as CSSProperties}>
+          <ul className={`fade-up mt-12 grid max-w-xl ${frozen ? "grid-cols-3" : "grid-cols-2"} gap-4 border-t border-cream/15 pt-6 text-xs leading-snug text-cream/75 sm:text-sm`} style={{ "--i": 7 } as CSSProperties}>
             <li>
               <Icon name="drop" className="mb-2 h-5 w-5 text-gold" />
               <strong className="block font-semibold text-cream">Chilled</strong>
               Selected postcodes
             </li>
-            <li>
-              <Icon name="snowflake" className="mb-2 h-5 w-5 text-gold" />
-              <strong className="block font-semibold text-cream">Frozen</strong>
-              Delivered UK-wide
-            </li>
+            {frozen && (
+              <li>
+                <Icon name="snowflake" className="mb-2 h-5 w-5 text-gold" />
+                <strong className="block font-semibold text-cream">Frozen</strong>
+                Delivered UK-wide
+              </li>
+            )}
             <li>
               <Icon name="calendar" className="mb-2 h-5 w-5 text-gold" />
               <strong className="block font-semibold text-cream">Order ahead</strong>
@@ -75,7 +79,8 @@ function Hero() {
 }
 
 export default async function HomePage() {
-  const [products, bundles, config] = await Promise.all([getProducts(), getBundles(), getConfig()]);
+  // frozen = the admin dashboard's Frozen range switch. Off: the homepage is Chilled only.
+  const [products, bundles, config, frozen] = await Promise.all([getProducts(), getBundles(), getConfig(), frozenRangeEnabled()]);
   const featured = products.filter((p) => p.featured && p.available).slice(0, 8);
   const homeBundles = bundles.filter((b) => b.range === "chilled").slice(0, 3);
   const { rewards, referral, chilledSchedule, frozenSchedule, delivery } = config;
@@ -89,7 +94,7 @@ export default async function HomePage() {
 
   return (
     <>
-      <Hero />
+      <Hero frozen={frozen} />
 
       {/* 2. Postcode checker */}
       <section className="relative z-10 -mt-20 pb-16 md:-mt-24 md:pb-24" aria-labelledby="postcode-heading">
@@ -109,6 +114,9 @@ export default async function HomePage() {
         </div>
       </section>
 
+      {/* Menu categories (new): directly under the delivery check */}
+      <MenuCategories products={products} frozenRange={frozen} />
+
       {/* 3. Build your meal (sits directly under the postcode checker, per the design) */}
       <section className="on-dark relative overflow-hidden bg-forest py-20 text-cream md:py-28" aria-labelledby="bundles-heading">
         <div className="grain absolute inset-0 opacity-60" aria-hidden="true" />
@@ -120,9 +128,11 @@ export default async function HomePage() {
                 <Link href="/bundles" className={btn("gold", "lg")}>
                   Build Your Bundle
                 </Link>
-                <Link href="/bundles?range=frozen" className={btn("outline-light", "lg")}>
-                  See frozen bundles
-                </Link>
+                {frozen && (
+                  <Link href="/bundles?range=frozen" className={btn("outline-light", "lg")}>
+                    See frozen bundles
+                  </Link>
+                )}
               </div>
             </Reveal>
             <Reveal delay={120} className="relative aspect-[4/3] overflow-hidden rounded-[2rem] ring-1 ring-gold/30 lg:col-span-7">
@@ -142,10 +152,14 @@ export default async function HomePage() {
       {/* 4. Shop by collection */}
       <section className="container-x py-20 md:py-28" aria-labelledby="collections-heading">
         <Reveal>
-          <SectionHeading eyebrow="Shop by collection" title={<span id="collections-heading">One kitchen. Two ways to enjoy it.</span>} intro="The same recipes and the same care, prepared two ways: chilled for this week, or frozen for whenever you need them." />
+          {frozen ? (
+            <SectionHeading eyebrow="Shop by collection" title={<span id="collections-heading">One kitchen. Two ways to enjoy it.</span>} intro="The same recipes and the same care, prepared two ways: chilled for this week, or frozen for whenever you need them." />
+          ) : (
+            <SectionHeading eyebrow="Shop by collection" title={<span id="collections-heading">One kitchen. Made for your week.</span>} intro="The same recipes and the same care, cooked in small batches and chilled for the days ahead." />
+          )}
         </Reveal>
         <div className="mt-12 grid gap-6 lg:grid-cols-12">
-          <Reveal as="article" className="group relative min-h-[34rem] overflow-hidden rounded-[2rem] bg-forest text-cream lg:col-span-7 lg:min-h-[44rem]">
+          <Reveal as="article" className={`group relative min-h-[34rem] overflow-hidden rounded-[2rem] bg-forest text-cream ${frozen ? "lg:col-span-7" : "lg:col-span-12"} lg:min-h-[44rem]`}>
             <Image src="/images/collection-chilled.jpg" alt="Bowls of chicken tikka masala, tarka dal and saffron rice" fill sizes="(min-width: 1024px) 58vw, 100vw" className="object-cover transition-transform duration-[1600ms] ease-[var(--ease-expo)] group-hover:scale-[1.05]" />
             <div className="absolute inset-0 bg-gradient-to-t from-forest via-forest/45 to-transparent" />
             <RangeBadge range="chilled" className="absolute left-6 top-6" />
@@ -158,6 +172,7 @@ export default async function HomePage() {
               </Link>
             </div>
           </Reveal>
+          {frozen && (
           <Reveal as="article" delay={140} className="group relative min-h-[30rem] overflow-hidden rounded-[2rem] bg-forest text-cream lg:col-span-5 lg:mt-24 lg:min-h-[38rem]">
             <Image src="/images/collection-frozen.jpg" alt="Frozen curry and rice meal trays covered in frost" fill sizes="(min-width: 1024px) 42vw, 100vw" className="object-cover transition-transform duration-[1600ms] ease-[var(--ease-expo)] group-hover:scale-[1.05]" />
             <div className="absolute inset-0 bg-gradient-to-t from-forest via-forest/50 to-transparent" />
@@ -173,6 +188,7 @@ export default async function HomePage() {
               </Link>
             </div>
           </Reveal>
+          )}
         </div>
       </section>
 
@@ -200,16 +216,18 @@ export default async function HomePage() {
             <SectionHeading eyebrow="Advance ordering" title={<span id="schedule-heading">Your Meals. Your Schedule.</span>} intro="Curry Crafted isn't a takeaway. Everything is cooked to order, so you plan ahead and we do the rest." />
             <ol className="mt-8 space-y-5">
               {[
-                { title: "Choose your dishes", body: "Mix chilled meals for this week with frozen favourites for later." },
+                { title: "Choose your dishes", body: frozen ? "Mix chilled meals for this week with frozen favourites for later." : "Pick the chilled meals you want for the week ahead." },
                 {
                   title: "Pick a chilled delivery slot",
                   body: `Chilled deliveries run ${listWeekdays(chilledSchedule.deliveryWeekdays)}. Order by ${hourLabel(chilledSchedule.cutoffHour)}, ${chilledSchedule.cutoffDaysBefore} day${chilledSchedule.cutoffDaysBefore === 1 ? "" : "s"} before.`,
                 },
-                {
+                frozen && {
                   title: "Frozen arrives by courier",
                   body: `Frozen orders are dispatched ${listWeekdays(frozenSchedule.dispatchWeekdays)} and usually arrive ${frozenSchedule.transitDaysMin === frozenSchedule.transitDaysMax ? frozenSchedule.transitDaysMin : `${frozenSchedule.transitDaysMin}–${frozenSchedule.transitDaysMax}`} working day${frozenSchedule.transitDaysMax === 1 ? "" : "s"} later. No time slot needed.`,
                 },
-              ].map((step, i) => (
+              ]
+                .filter((step) => step !== false)
+                .map((step, i) => (
                 <li key={step.title} className="flex gap-4">
                   <span className="display grid h-11 w-11 flex-none place-items-center rounded-tile border border-gold-muted text-lg text-forest">{i + 1}</span>
                   <div>
@@ -220,7 +238,13 @@ export default async function HomePage() {
               ))}
             </ol>
             <p className="mt-8 text-sm text-charcoal/70">
-              Minimum order {formatPriceShort(delivery.chilled.minOrderPence)} chilled, {formatPriceShort(delivery.frozen.minOrderPence)} frozen.{" "}
+              {frozen ? (
+                <>
+                  Minimum order {formatPriceShort(delivery.chilled.minOrderPence)} chilled, {formatPriceShort(delivery.frozen.minOrderPence)} frozen.
+                </>
+              ) : (
+                <>Minimum order {formatPriceShort(delivery.chilled.minOrderPence)}.</>
+              )}{" "}
               <Link href="/delivery" className="font-semibold text-forest underline underline-offset-4">
                 Full delivery information
               </Link>
@@ -335,6 +359,9 @@ export default async function HomePage() {
           </div>
         </section>
       )}
+
+      {/* Words From the Table (new): customer reviews carousel, directly before the closing CTA and footer */}
+      <WordsFromTheTable />
 
       {/* 10. Final CTA */}
       <section className="on-dark relative overflow-hidden bg-forest text-cream" aria-labelledby="cta-heading">

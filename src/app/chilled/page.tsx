@@ -6,14 +6,14 @@ import { Reveal } from "@/components/client-ui";
 import { PostcodeChecker } from "@/components/postcode";
 import { Eyebrow, SampleNote } from "@/components/ui";
 import { getProducts } from "@/lib/catalog";
-import { getConfig } from "@/lib/config";
+import { frozenRangeEnabled, getConfig } from "@/lib/config";
 import { formatPriceShort, hourLabel, listWeekdays } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Chilled collection", description: "Freshly cooked chilled curries delivered to selected postcodes on the day and time slot you choose." };
 
 export default async function ChilledPage() {
-  const [products, config] = await Promise.all([getProducts(), getConfig()]);
+  const [products, config, frozenOn] = await Promise.all([getProducts(), getConfig(), frozenRangeEnabled()]);
   const { chilledSchedule: s, delivery } = config;
   return (
     <>
@@ -36,8 +36,13 @@ export default async function ChilledPage() {
             <Eyebrow>Before you add to basket</Eyebrow>
             <h2 id="chilled-postcode" className="display mt-3 text-3xl text-forest md:text-4xl">Is chilled delivery available for you?</h2>
             <p className="mt-3 text-sm leading-relaxed text-charcoal/75">
-              Browse the whole collection freely. We&apos;ll just need to confirm your postcode before chilled dishes can go in your basket. Outside our area?{" "}
-              <Link href="/frozen" className="font-semibold text-forest underline underline-offset-4">Our frozen range is delivered UK-wide</Link>.
+              Browse the whole collection freely. We&apos;ll just need to confirm your postcode before chilled dishes can go in your basket.
+              {frozenOn && (
+                <>
+                  {" "}Outside our area?{" "}
+                  <Link href="/frozen" className="font-semibold text-forest underline underline-offset-4">Our frozen range is delivered UK-wide</Link>.
+                </>
+              )}
             </p>
           </div>
           <div className="lg:col-span-8">

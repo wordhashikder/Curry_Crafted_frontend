@@ -1,0 +1,28 @@
+{
+  "$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
+  "vcs": { "enabled": true, "clientKind": "git", "useIgnoreFile": true },
+  "files": { "includes": ["src/**", "*.ts", "*.mjs", "*.json", "!package-lock.json", "!next-env.d.ts"] },
+  "formatter": { "enabled": false },
+  "assist": { "enabled": false },
+  "css": { "parser": { "tailwindDirectives": true } },
+  "linter": {
+    "enabled": true,
+    "domains": { "next": "recommended", "react": "recommended" },
+    "rules": {
+      "preset": "recommended",
+      "a11y": {
+        "useSemanticElements": "warn",
+        "useAriaPropsSupportedByRole": "warn",
+        "noNoninteractiveTabindex": "warn",
+        "useKeyWithClickEvents": "warn",
+        "useAriaPropsForRole": "warn",
+        "noStaticElementInteractions": "warn"
+      },
+      "complexity": { "noImportantStyles": "warn", "useOptionalChain": "warn", "noUselessFragments": "warn" },
+      "correctness": { "useExhaustiveDependencies": "warn", "noUnusedVariables": "warn", "noUnusedImports": "warn" },
+      "security": { "noDangerouslySetInnerHtml": "warn" },
+      "style": { "noNonNullAssertion": "off", "useTemplate": "warn" },
+      "suspicious": { "noArrayIndexKey": "warn", "useIterableCallbackReturn": "warn" }
+    }
+  }
+}

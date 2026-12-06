@@ -2,13 +2,21 @@
 
 import Link from "next/link";
 import { useMemo, useState } from "react";
-import { CATEGORIES, DIETARY, SPICE_LABELS, formatPrice, type ProductDTO, type Range } from "@/lib/types";
+import { DIET_FILTERS, MENU_FILTERS, SHOP_CATEGORIES, SPICE_LABELS, vegClass, formatPrice, type ProductDTO, type Range } from "@/lib/types";
 import { ProductCard } from "./product-card";
+import { useFrozenRange } from "./site-settings";
 import { useStore } from "./store";
 import { Icon, Notice, btn, cx, inputClass } from "./ui";
 
 type Sort = "popular" | "newest" | "price-asc" | "price-desc";
 const PAGE = 9;
+
+/** A Menu chip (e.g. Starters), or an older link's plain category id (e.g. ?category=sides from the header menu). */
+function inCategory(p: ProductDTO, category: string): boolean {
+  if (category === "all") return true;
+  const menu = MENU_FILTERS.find((c) => c.id === category);
+  return menu ? Boolean(menu.match?.(p)) : p.category === category;
+}
 
 function matches(p: ProductDTO, query: string): boolean {
   const terms = query.toLowerCase().split(/\s+/).filter(Boolean);
@@ -36,14 +44,16 @@ export function Catalogue({
   collect?: boolean;
 }) {
   const { postcode } = useStore();
+  // Chilled-only website while the admin has the Frozen range switched off: no Range filter, no frozen links.
+  const frozenOn = useFrozenRange();
   const base = useMemo(() => (lockedRange ? products.filter((p) => p.range === lockedRange) : products), [products, lockedRange]);
   const prices = base.map((p) => p.pricePence);
   const maxPrice = Math.ceil(Math.max(100, ...prices) / 100) * 100;
   const minPrice = Math.floor(Math.min(maxPrice, ...prices) / 100) * 100;
 
   const [query, setQuery] = useState(initialQuery);
-  const [category, setCategory] = useState(CATEGORIES.some((c) => c.id === initialCategory) ? initialCategory : "all");
-  const [range, setRange] = useState<Range | "all">(lockedRange ?? initialRange);
+  const [category, setCategory] = useState([...MENU_FILTERS, ...SHOP_CATEGORIES].some((c) => c.id === initialCategory) ? initialCategory : "all");
+  const [range, setRange] = useState<Range | "all">(lockedRange ?? (!frozenOn && initialRange === "frozen" ? "all" : initialRange));
   const [dietary, setDietary] = useState<string[]>([]);
   const [spice, setSpice] = useState<number[]>([]);
   const [priceCap, setPriceCap] = useState(maxPrice);
@@ -51,16 +61,16 @@ export function Catalogue({
   const [visible, setVisible] = useState(PAGE);
   const [filtersOpen, setFiltersOpen] = useState(false);
 
-  const categories = CATEGORIES.filter((c) => base.some((p) => p.category === c.id));
-  const dietaryOptions = Object.keys(DIETARY).filter((d) => base.some((p) => p.dietary.includes(d)));
+  const categories = MENU_FILTERS.filter((c) => !c.match || base.some(c.match));
+  const dietaryOptions = DIET_FILTERS.filter((d) => base.some((p) => vegClass(p) === d.id));
 
   const filtered = useMemo(() => {
     const list = base.filter(
       (p) =>
         matches(p, query) &&
-        (category === "all" || p.category === category) &&
+        inCategory(p, category) &&
         (range === "all" || p.range === range) &&
-        dietary.every((d) => p.dietary.includes(d)) &&
+        (dietary.length === 0 || dietary.includes(vegClass(p) ?? "")) &&
         (spice.length === 0 || spice.includes(p.spiceLevel)) &&
         p.pricePence <= priceCap,
     );
@@ -96,7 +106,7 @@ export function Catalogue({
   const check = "h-5 w-5 flex-none rounded border-forest/30 accent-[#0F2418]";
   const filterPanel = (
     <div className="space-y-7">
-      {!lockedRange && (
+      {!lockedRange && frozenOn && (
         <fieldset>
           <legend className="eyebrow text-forest/70">Range</legend>
           <div className="mt-3 grid grid-cols-3 gap-1 rounded-btn bg-forest/5 p-1">
@@ -119,9 +129,9 @@ export function Catalogue({
           <legend className="eyebrow text-forest/70">Dietary</legend>
           <div className="mt-3 space-y-1">
             {dietaryOptions.map((d) => (
-              <label key={d} className="flex min-h-11 items-center gap-3 rounded-xl px-2 text-sm font-medium text-charcoal hover:bg-forest/5">
-                <input type="checkbox" className={check} checked={dietary.includes(d)} onChange={() => change(() => setDietary((l) => toggle(l, d)))} />
-                {DIETARY[d].label}
+              <label key={d.id} className="flex min-h-11 items-center gap-3 rounded-xl px-2 text-sm font-medium text-charcoal hover:bg-forest/5">
+                <input type="checkbox" className={check} checked={dietary.includes(d.id)} onChange={() => change(() => setDietary((l) => toggle(l, d.id)))} />
+                {d.label}
               </label>
             ))}
           </div>
@@ -217,22 +227,31 @@ export function Catalogue({
 
       {/* Category navigation */}
       <nav aria-label="Product categories" className="no-scrollbar -mx-5 mt-5 flex gap-2 overflow-x-auto px-5 pb-1 md:mx-0 md:flex-wrap md:px-0">
-        {[{ id: "all", label: "All dishes" }, ...categories].map((c) => {
+        {[{ id: "all", label: "All" }, ...categories].map((c) => {
           const active = category === c.id;
-          const n = c.id === "all" ? base.length : base.filter((p) => p.category === c.id).length;
+          const match = "match" in c ? c.match : undefined;
+          // A category with no `match` can't be selected and says "Soon", as on the home page.
+          const soon = c.id !== "all" && !match;
+          const n = c.id === "all" ? base.length : base.filter((p) => inCategory(p, c.id)).length;
           return (
             <button
               key={c.id}
               type="button"
               aria-pressed={active}
+              disabled={soon}
               onClick={() => change(() => setCategory(c.id))}
               className={cx(
                 "flex h-11 flex-none items-center gap-2 rounded-btn border px-5 text-sm font-semibold transition-all duration-300",
                 active ? "border-forest bg-forest text-cream" : "border-forest/15 bg-white text-forest hover:border-forest/50",
+                soon && "cursor-default opacity-60 hover:border-forest/15",
               )}
             >
               {c.label}
-              <span className={cx("text-xs tabular-nums", active ? "text-gold" : "text-charcoal/55")}>{n}</span>
+              {soon ? (
+                <span className="text-[0.6rem] uppercase tracking-[0.14em] text-charcoal/55">Soon</span>
+              ) : (
+                <span className={cx("text-xs tabular-nums", active ? "text-gold" : "text-charcoal/55")}>{n}</span>
+              )}
             </button>
           );
         })}
@@ -246,11 +265,16 @@ export function Catalogue({
         <div>
           {chilledBlocked && (
             <Notice tone="error" title={`Chilled delivery isn't available for ${postcode.postcode}`} className="mb-6">
-              You can still browse our chilled dishes, but they can&apos;t be added to your basket for this postcode.{" "}
-              <Link href="/frozen" className="font-semibold text-forest underline underline-offset-4">
-                Shop the frozen range, delivered UK-wide
-              </Link>
-              .
+              You can still browse our chilled dishes, but they can&apos;t be added to your basket for this postcode.
+              {frozenOn && (
+                <>
+                  {" "}
+                  <Link href="/frozen" className="font-semibold text-forest underline underline-offset-4">
+                    Shop the frozen range, delivered UK-wide
+                  </Link>
+                  .
+                </>
+              )}
             </Notice>
           )}
           <p className="mb-5 text-sm font-medium text-charcoal/70" aria-live="polite">

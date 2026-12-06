@@ -3,10 +3,11 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useMemo, useState } from "react";
-import { MAIN_CATEGORIES, formatPrice, type BundleDTO, type ProductDTO, type Range } from "@/lib/types";
+import { DESSERT_CATEGORY, DRINK_CATEGORY, MAIN_CATEGORIES, formatPrice, type BundleDTO, type ProductDTO, type Range } from "@/lib/types";
 import { bundleContents } from "./blocks";
 import { QuantitySelector } from "./client-ui";
 import { ChilledStatus } from "./postcode";
+import { useFrozenRange } from "./site-settings";
 import { useStore } from "./store";
 import { DietaryTags, Icon, Notice, RangeBadge, SpiceLevel, btn, cx } from "./ui";
 
@@ -37,15 +38,17 @@ function Meter({ label, have, need }: { label: string; have: number; need: numbe
 
 export function BundleBuilder({ bundles, products, initialSlug, initialRange }: { bundles: BundleDTO[]; products: ProductDTO[]; initialSlug?: string; initialRange?: Range }) {
   const { addBundle, setDrawerOpen } = useStore();
+  // While the admin has the Frozen range switched off, only chilled bundles exist and the range switch is hidden.
+  const frozenOn = useFrozenRange();
   const preset = bundles.find((b) => b.slug === initialSlug) ?? null;
-  const [range, setRange] = useState<Range>(preset?.range ?? initialRange ?? "chilled");
+  const [range, setRange] = useState<Range>(preset?.range ?? (frozenOn ? initialRange : undefined) ?? "chilled");
   const [bundleId, setBundleId] = useState<number | null>(preset?.id ?? null);
   const [picks, setPicks] = useState<Record<number, number>>({});
   const [step, setStep] = useState(preset ? 1 : 0);
   const [done, setDone] = useState(false);
 
   const bundle = bundles.find((b) => b.id === bundleId) ?? null;
-  const pool = useMemo(() => products.filter((p) => p.range === range), [products, range]);
+  const pool = useMemo(() => products.filter((p) => p.range === range && p.category !== DESSERT_CATEGORY && p.category !== DRINK_CATEGORY), [products, range]);
   const mains = pool.filter((p) => MAIN_CATEGORIES.includes(p.category));
   const sides = pool.filter((p) => !MAIN_CATEGORIES.includes(p.category));
   const count = (list: ProductDTO[]) => list.reduce((s, p) => s + (picks[p.id] ?? 0), 0);
@@ -200,6 +203,8 @@ export function BundleBuilder({ bundles, products, initialSlug, initialRange }: 
           {step === 0 && (
             <div>
               <h2 className="display text-3xl text-forest md:text-4xl">Choose your bundle</h2>
+              {frozenOn && (
+              <>
               <p className="mt-1.5 text-sm leading-relaxed text-charcoal/75">Bundles are built from one range at a time, because chilled and frozen meals are delivered separately.</p>
               <div className="mt-5 inline-grid grid-cols-2 gap-1 rounded-btn bg-forest/5 p-1" role="group" aria-label="Bundle range">
                 {(["chilled", "frozen"] as const).map((r) => (
@@ -208,6 +213,8 @@ export function BundleBuilder({ bundles, products, initialSlug, initialRange }: 
                   </button>
                 ))}
               </div>
+              </>
+              )}
               {range === "chilled" ? <ChilledStatus className="mt-4" /> : <p className="mt-4 flex items-center gap-2 text-sm text-charcoal/80"><Icon name="truck" className="h-4 w-4 text-forest" /> Frozen bundles are delivered UK-wide by tracked courier.</p>}
 
               <div role="radiogroup" aria-label="Bundle size" className="mt-6 grid gap-4 md:grid-cols-3">
@@ -224,9 +231,8 @@ export function BundleBuilder({ bundles, products, initialSlug, initialRange }: 
                         onClick={() => chooseBundle(b)}
                         className={cx("group flex flex-col overflow-hidden rounded-3xl border-2 bg-white text-left transition-all duration-500 ease-[var(--ease-expo)] hover:-translate-y-1", active ? "border-forest shadow-[var(--shadow-lift)]" : "border-transparent shadow-[var(--shadow-card)]")}
                       >
-                        <span className="relative block aspect-[16/10] w-full overflow-hidden bg-forest">
-                          <Image src={b.image} alt="" fill sizes="(min-width: 768px) 300px, 100vw" className="object-cover transition-transform duration-[1200ms] group-hover:scale-105" />
-                          <span className="absolute left-3 top-3 rounded-chip bg-cream/95 px-3 py-1 text-[0.66rem] font-bold uppercase tracking-wider text-forest">{b.serves}</span>
+                        <span className="relative block aspect-square w-full overflow-hidden bg-forest">
+                          <Image src={b.image} alt="" fill sizes="(min-width: 768px) 300px, 100vw" className="object-contain" />
                           {active && (
                             <span className="pop absolute right-3 top-3 grid h-8 w-8 place-items-center rounded-full bg-gold text-forest">
                               <Icon name="check" className="h-4 w-4" />
@@ -234,6 +240,7 @@ export function BundleBuilder({ bundles, products, initialSlug, initialRange }: 
                           )}
                         </span>
                         <span className="flex flex-1 flex-col p-5">
+                          <span className="mb-3 self-start rounded-chip bg-cream px-3 py-1 text-[0.66rem] font-bold uppercase tracking-wider text-forest ring-1 ring-forest/15">{b.serves}</span>
                           <span className="display text-2xl text-forest">{b.name}</span>
                           <span className="mt-1 text-sm text-charcoal/75">{bundleContents(b)}</span>
                           <span className="mt-4 flex items-end justify-between gap-2">
@@ -336,7 +343,7 @@ export function BundleBuilder({ bundles, products, initialSlug, initialRange }: 
       </div>
 
       {/* Mobile action bar */}
-      <div className="on-dark fixed inset-x-0 bottom-0 z-30 border-t border-gold/30 bg-forest p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] text-cream lg:hidden">
+      <div className="above-bottom-nav on-dark fixed inset-x-0 bottom-0 z-30 border-t border-gold/30 bg-forest p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] text-cream lg:hidden">
         <div className="flex items-center gap-3">
           <div className="min-w-0 flex-1">
             <p className="truncate text-sm font-semibold">

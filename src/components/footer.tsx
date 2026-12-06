@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { LogoLink } from "./client-ui";
+import { useFrozenRange } from "./site-settings";
 import { Icon, Logo, cx } from "./ui";
 
 const COLUMNS = [
@@ -126,6 +127,7 @@ function NewsletterForm() {
 
 export function Footer() {
   const pathname = usePathname();
+  const frozenOn = useFrozenRange();
   const year = new Date().getFullYear();
 
   if (pathname === "/checkout") {
@@ -157,7 +159,7 @@ export function Footer() {
               <Logo stacked />
             </LogoLink>
             <p className="mt-5 max-w-sm text-sm leading-relaxed text-cream/75">
-              Handcrafted chilled meals and frozen favourites, cooked in small batches and delivered to your door. Order ahead, choose your day, and enjoy real flavour whenever you&apos;re ready.
+              {frozenOn ? "Handcrafted chilled meals and frozen favourites" : "Handcrafted chilled meals"}, cooked in small batches and delivered to your door. Order ahead, choose your day, and enjoy real flavour whenever you&apos;re ready.
             </p>
             <div className="mt-8 max-w-sm">
               <p className="eyebrow mb-3 text-gold">Join our newsletter</p>
@@ -170,7 +172,7 @@ export function Footer() {
               <nav key={col.title} aria-label={col.title}>
                 <p className="eyebrow text-gold">{col.title}</p>
                 <ul className="mt-4 space-y-1">
-                  {col.links.map((l) => (
+                  {col.links.filter((l) => frozenOn || l.href !== "/frozen").map((l) => (
                     <li key={l.label}>
                       <Link href={l.href} className={cx("inline-block py-2.5 text-sm text-cream/80 sm:py-1.5 underline-offset-4 transition-colors hover:text-gold hover:underline")}>
                         {l.label}

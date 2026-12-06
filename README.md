@@ -1,13 +1,18 @@
-# Curry Crafted: standalone frontend
+# Curry Crafted: storefront (frontend)
 
-A self-contained Next.js storefront. No Python, no database, no required environment variables.
+The public Next.js website. It has **no backend code**: no API routes, server actions or database access. Every
+product, basket quote, account, order and setting comes from the FastAPI backend in `../backend`, which is the single
+source of truth (PostgreSQL).
 
 ```bash
 npm install
+# backend running on http://localhost:8000 (see ../backend/README.md), then:
+set API_INTERNAL_URL=http://localhost:8000     # macOS/Linux: export API_INTERNAL_URL=http://localhost:8000
+set INTERNAL_API_KEY=<same value as the backend>
 npm run dev        # http://localhost:3000
 ```
 
-Needs Node.js 20.9 or newer. For a production build: `npm run build && npm start`.
+Or put both values in `.env.local`. Needs Node.js 22.12 or newer. Production build: `npm run build && npm start`.
 
 ## The design
 
@@ -37,33 +42,29 @@ signature dishes, advance ordering, our kitchen, rewards, reviews, final call to
 `/collect` is the full menu without delivery rules: customers add dishes, check out, pay, and collect the parcel from the kitchen.
 There is one basket with one fulfilment method (`delivery` or `collection`), switched from the basket page or by adding from `/collect`.
 
-- **Server is the source of truth.** `buildQuote` takes `fulfilment: "collection"`: no postcode, no delivery charge, no delivery
+- **The backend is the source of truth.** `build_quote` (`backend/app/services/pricing.py`) takes `fulfilment: "collection"`: no postcode, no delivery charge, no delivery
   minimum, and chilled and frozen dishes both allowed. Any other value is a normal delivery quote, so delivery is unchanged.
-- **Collection slots** (`getCollectionDates` in `src/server/schedule.ts`) have a lead time and a per-slot capacity, both checked
+- **Collection slots** (`backend/app/services/schedule.py`) have a lead time and a per-slot capacity, both checked
   again when the order is created, with the same 30-minute hold on unpaid orders as delivery slots.
 - **Orders** store `fulfilment`, `collectionDate`, `collectionSlotId` and `collectionSlotLabel`; collection orders hold no
   address, so a customer's saved delivery postcode is left alone. Checkout keeps the same six steps (step 2 shows the pick-up point,
   step 3 the collection slots), and the confirmation, account order pages and order cards show collection details.
-- **Settings** are in `config.collection` in `src/server/seed.json`: `enabled`, `minOrderPence`, `leadHours`, `collectionWeekdays`,
+- **Settings** are in `config.collection` of the store configuration (database `site_settings`, key `store_config`, first
+  loaded from `backend/app/seed/data/seed.json`): `enabled`, `minOrderPence`, `leadHours`, `collectionWeekdays`,
   `slots` (with `startHour`), `capacityPerSlot`, `horizonDays` and the pick-up `location`. These are **sample values**. The pick-up
   address shown to customers is `config.contact.address`, which is still a placeholder until the real one is supplied.
 
-## How the backend-free API works
-
-The storefront API (`/api/*`) runs inside Next.js, in `src/server/`.
+## How the storefront talks to the backend
 
 | File | What it does |
 | --- | --- |
-| `src/server/seed.json` | **All content**: products, prices, bundles, delivery postcodes, promo code, delivery rules, contact details |
-| `src/server/store.ts` | In-memory data store, seeded from `seed.json` |
-| `src/server/handler.ts` | API routes (catalogue, postcode, basket, auth, account, checkout, orders) |
-| `src/server/pricing.ts`, `schedule.ts`, `catalog.ts`, `orders.ts` | Pricing, delivery slots, search, orders and rewards |
-| `src/server/ratelimit.ts` | Per-client rate limiting |
-| `src/lib/api.ts` | Server components call the API directly (no network hop) |
-| `src/app/api/[...path]/route.ts` | Exposes the same API to the browser |
+| `src/proxy.ts` | Forwards every browser request to `/api/*` to the backend's `/api/v1/*` (same domain, so cookies stay first-party), and sets the security policy for pages |
+| `src/lib/backend.ts` | Backend address (`API_INTERNAL_URL`, runtime variable) |
+| `src/lib/api.ts` | Server components call the backend directly, passing the visitor's cookies, plus `INTERNAL_API_KEY` |
+| `src/lib/account-features.tsx`, `src/lib/account-server.ts` | Plans, reviews, notifications, order updates and group orders for the account dashboard (all stored in PostgreSQL) |
 
-Accounts, orders and reward points live in memory and reset when the server restarts. To make them persistent, replace
-`src/server/store.ts` with a real database; nothing else needs to change.
+Products, prices, bundles, delivery postcodes, promo codes, delivery rules and contact details live in the backend's
+database (first loaded from `backend/app/seed/data/seed.json`). Accounts, orders and points are permanent.
 
 ## Try it
 
@@ -96,13 +97,14 @@ The home page hides the reviews section until `src/lib/testimonials.ts` contains
 ## Security
 
 - **Content-Security-Policy** with a per-request nonce (`src/proxy.ts`), plus HSTS, `nosniff`, frame denial and a strict referrer and permissions policy (`next.config.ts`).
-- **API guards:** JSON-only writes, same-origin check on every state-changing request, and rate limiting (15 requests a minute per client on login, register, payment and promo routes; more generous elsewhere).
-- **Auth:** scrypt password hashing, hashed session tokens, `HttpOnly` + `SameSite=Lax` cookies (`Secure` over https).
-- **Before going live:** the in-memory rate limiter is per instance; use a shared store if you run several. Payment is a demo flow, so connect a real provider (e.g. Stripe) before taking money.
+- **API guards (in the backend):** JSON-only writes, same-origin check on every state-changing request, and rate limiting (15 requests a minute per client on login, register, payment and promo routes; more generous elsewhere). The proxy strips `x-internal-key` from browser requests.
+- **Auth (in the backend):** Argon2id password hashing, hashed session tokens, `HttpOnly` + `SameSite=Lax` cookies (`Secure` over https).
+- **Before going live:** the backend's rate limiter is in memory, so run one backend instance. Payment is a demo flow, so connect a real provider (e.g. Stripe) before taking money.
 
 ## Configuration
 
-Everything is optional; see `.env.example`. Set `NEXT_PUBLIC_SITE_URL` to your public URL so canonical links, the sitemap and social previews are correct.
+See `.env.example`. `API_INTERNAL_URL` (backend address) and `INTERNAL_API_KEY` (same value as the backend) are needed at
+runtime. Set `NEXT_PUBLIC_SITE_URL` (build variable) to your public URL so canonical links, the sitemap and social previews are correct.
 
 ## Scripts
 
@@ -110,6 +112,23 @@ Everything is optional; see `.env.example`. Set `NEXT_PUBLIC_SITE_URL` to your p
 | --- | --- |
 | `npm run dev` / `build` / `start` | Develop, build, serve |
 | `npm run check` | Typecheck, lint and tests in one go (what CI runs) |
-| `npm test` | Vitest unit tests for the API, rate limiter and cookies |
+| `npm run lint` | Biome (lint only; formatting is unchanged) |
+| `npm test` | Vitest unit tests |
 
 CI (`.github/workflows/ci.yml`) runs the audit, typecheck, lint, tests and a production build on every push and pull request.
+
+## Frozen range switch
+
+The admin dashboard's sidebar **Frozen range** switch decides whether the public website sells frozen food. It is
+stored by the backend (`site_settings` table, key `frozen_range_enabled`) and changed through
+`PUT /api/v1/admin/settings/frozen-range` (Super Admin only, audit-logged).
+
+- **OFF (default):** Chilled-only website. Frozen products, bundles, the `/frozen` page, the Frozen nav/footer links,
+  range filters, frozen delivery options and frozen copy are hidden. Frozen items can't be opened by URL (404),
+  found in search, quoted or ordered through the API. Frozen product data is never changed.
+- **ON:** Chilled and Frozen, exactly as before.
+- The backend reads the setting per request (cached for 3 seconds), so admin changes show without a redeploy.
+- If the setting can't be read, the website falls back to OFF.
+
+Code: `src/components/site-settings.tsx` (`useFrozenRange()` for client components) and `frozenRangeEnabled()` in
+`src/lib/config.ts` (server components), both fed by the backend's `GET /api/v1/config`.
