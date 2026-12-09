@@ -4,7 +4,12 @@ import type { ReactNode } from "react";
 import { formatPrice, type BundleDTO, type Range } from "@/lib/types";
 import { Breadcrumbs, Eyebrow, Icon, RangeBadge, btn, cx } from "./ui";
 
-export function bundleContents(b: Pick<BundleDTO, "mainsCount" | "sidesCount">): string {
+export function bundleContents(b: Pick<BundleDTO, "mainsCount" | "sidesCount" | "config">): string {
+  if (b.config) {
+    const fixedParts = b.config.fixedItems.map((f) => `${f.qty}× ${f.name}`);
+    const stepParts = b.config.steps.map((s) => `${s.requiredQty}× ${s.title.replace(/^Pick Your /i, "")}`);
+    return [...stepParts, ...fixedParts].join(" · ");
+  }
   return `${b.mainsCount} main${b.mainsCount === 1 ? "" : "s"} + ${b.sidesCount} side${b.sidesCount === 1 ? "" : "s"}`;
 }
 
@@ -26,16 +31,24 @@ export function BundleCard({ bundle, tone = "dark" }: { bundle: BundleDTO; tone?
           <span className="rounded-chip bg-cream/95 px-3 py-1 text-[0.68rem] font-bold uppercase tracking-wider text-forest">{bundle.serves}</span>
         </div>
         <h3 className={cx("display text-[1.7rem]", dark ? "text-cream" : "text-forest")}>{bundle.name}</h3>
+        {bundle.tagline && <p className={cx("mt-1 text-xs font-semibold uppercase tracking-wider", dark ? "text-gold/90" : "text-forest/70")}>{bundle.tagline}</p>}
         <p className={cx("mt-2 text-sm leading-relaxed", dark ? "text-cream/75" : "text-charcoal/75")}>{bundle.description}</p>
-        <p className={cx("mt-4 flex items-center gap-2 text-sm font-semibold", dark ? "text-gold" : "text-forest")}>
-          <Icon name="box" className="h-4 w-4" /> Includes {bundleContents(bundle)} of your choice
-        </p>
+        {!bundle.config && (
+          <p className={cx("mt-4 flex items-center gap-2 text-sm font-semibold", dark ? "text-gold" : "text-forest")}>
+            <Icon name="box" className="h-4 w-4" /> Includes {bundleContents(bundle)} of your choice
+          </p>
+        )}
         <div className="mt-5 flex flex-1 items-end justify-between gap-4">
           <div>
-            <p className={cx("text-2xl font-bold tabular-nums", dark ? "text-cream" : "text-forest")}>{formatPrice(bundle.pricePence)}</p>
+            <div className="flex items-baseline gap-2">
+              <p className={cx("text-2xl font-bold tabular-nums", dark ? "text-cream" : "text-forest")}>{formatPrice(bundle.pricePence)}</p>
+              {bundle.originalPricePence && bundle.originalPricePence > bundle.pricePence && (
+                <span className={cx("text-xs line-through tabular-nums", dark ? "text-cream/55" : "text-charcoal/50")}>{formatPrice(bundle.originalPricePence)}</span>
+              )}
+            </div>
             {bundle.saveUpToPence > 0 && (
               <p className={cx("mt-0.5 text-xs font-medium", dark ? "text-cream/70" : "text-charcoal/70")}>
-                Save up to <span className={dark ? "text-gold" : "font-bold text-forest"}>{formatPrice(bundle.saveUpToPence)}</span> vs buying separately
+                Save <span className={dark ? "text-gold" : "font-bold text-forest"}>{formatPrice(bundle.saveUpToPence)}</span> vs buying separately
               </p>
             )}
           </div>

@@ -1,7 +1,7 @@
 import Link from "next/link";
 import Image from "next/image";
 import type { ReactNode } from "react";
-import { DIETARY, SPICE_LABELS, formatPrice, type Range } from "@/lib/types";
+import { DIETARY, SPICE_LABELS, formatPrice, type ProductRange } from "@/lib/types";
 
 export function cx(...parts: (string | false | null | undefined)[]): string {
   return parts.filter(Boolean).join(" ");
@@ -164,19 +164,20 @@ export function Logo({ tone = "light", compact = false, stacked = false }: { ton
 /* Product metadata                                                    */
 /* ------------------------------------------------------------------ */
 
-export function RangeBadge({ range, size = "md", className }: { range: Range; size?: "sm" | "md"; className?: string }) {
+export function RangeBadge({ range, size = "md", className }: { range: ProductRange; size?: "sm" | "md"; className?: string }) {
   const chilled = range === "chilled";
+  const both = range === "both";
   return (
     <span
       className={cx(
         "inline-flex items-center gap-1.5 rounded-chip font-bold uppercase tracking-[0.14em]",
         size === "sm" ? "px-2.5 py-1 text-[0.6rem]" : "px-3 py-1.5 text-[0.66rem]",
-        chilled ? "bg-sage text-forest ring-1 ring-forest/15" : "bg-forest text-cream ring-1 ring-gold/50",
+        both ? "bg-gold/25 text-forest ring-1 ring-gold-muted" : chilled ? "bg-sage text-forest ring-1 ring-forest/15" : "bg-forest text-cream ring-1 ring-gold/50",
         className,
       )}
     >
-      <Icon name={chilled ? "drop" : "snowflake"} className={cx("h-3 w-3", !chilled && "text-gold")} />
-      {chilled ? "Chilled" : "Frozen"}
+      <Icon name={chilled || both ? "drop" : "snowflake"} className={cx("h-3 w-3", !chilled && !both && "text-gold")} />
+      {both ? "Chilled & Frozen" : chilled ? "Chilled" : "Frozen"}
     </span>
   );
 }

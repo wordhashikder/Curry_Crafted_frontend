@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { useMemo, useState } from "react";
-import { DIET_FILTERS, MENU_FILTERS, SHOP_CATEGORIES, SPICE_LABELS, vegClass, formatPrice, type ProductDTO, type Range } from "@/lib/types";
+import { DIET_FILTERS, MENU_FILTERS, SHOP_CATEGORIES, SPICE_LABELS, matchesRange, vegClass, formatPrice, type ProductDTO, type Range } from "@/lib/types";
+import { PrintableMenu } from "./printable-menu";
 import { ProductCard } from "./product-card";
 import { useFrozenRange } from "./site-settings";
 import { useStore } from "./store";
@@ -46,7 +47,7 @@ export function Catalogue({
   const { postcode } = useStore();
   // Chilled-only website while the admin has the Frozen range switched off: no Range filter, no frozen links.
   const frozenOn = useFrozenRange();
-  const base = useMemo(() => (lockedRange ? products.filter((p) => p.range === lockedRange) : products), [products, lockedRange]);
+  const base = useMemo(() => (lockedRange ? products.filter((p) => matchesRange(p.range, lockedRange)) : products), [products, lockedRange]);
   const prices = base.map((p) => p.pricePence);
   const maxPrice = Math.ceil(Math.max(100, ...prices) / 100) * 100;
   const minPrice = Math.floor(Math.min(maxPrice, ...prices) / 100) * 100;
@@ -69,8 +70,8 @@ export function Catalogue({
       (p) =>
         matches(p, query) &&
         inCategory(p, category) &&
-        (range === "all" || p.range === range) &&
-        (dietary.length === 0 || dietary.includes(vegClass(p) ?? "")) &&
+        (range === "all" || matchesRange(p.range, range)) &&
+        (dietary.length === 0 || vegClass(p) === null || dietary.includes(vegClass(p) ?? "")) &&
         (spice.length === 0 || spice.includes(p.spiceLevel)) &&
         p.pricePence <= priceCap,
     );
@@ -184,6 +185,7 @@ export function Catalogue({
 
   return (
     <div>
+      <div className="print:hidden">
       {/* Toolbar */}
       <div className="flex flex-col gap-3 md:flex-row md:items-center">
         <div className="relative flex-1">
@@ -255,6 +257,19 @@ export function Catalogue({
             </button>
           );
         })}
+        <button
+          type="button"
+          onClick={() => window.print()}
+          aria-label="Print or save full menu as PDF"
+          className="ml-auto flex h-11 flex-none items-center gap-2 rounded-btn border border-forest/25 bg-white px-4 text-xs font-bold uppercase tracking-[0.14em] text-forest transition-all duration-300 hover:border-forest hover:bg-forest hover:text-cream"
+        >
+          <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <polyline points="6 9 6 2 18 2 18 9" />
+            <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2" />
+            <rect x="6" y="14" width="12" height="8" />
+          </svg>
+          Print PDF
+        </button>
       </nav>
 
       <div className="mt-8 grid gap-8 lg:grid-cols-[15.5rem_1fr] lg:gap-10">
@@ -311,6 +326,8 @@ export function Catalogue({
           )}
         </div>
       </div>
+      </div>
+      <PrintableMenu products={base} />
     </div>
   );
 }

@@ -10,7 +10,7 @@ import { useFrozenRange } from "./site-settings";
 import { useStore } from "./store";
 import { Icon, RangeBadge, btn, cx } from "./ui";
 
-export function Gallery({ images, name, available }: { images: string[]; name: string; available: boolean }) {
+export function Gallery({ images, name, coverAlt, available }: { images: string[]; name: string; coverAlt?: string; available: boolean }) {
   const [active, setActive] = useState(0);
   const labels = ["Full dish", "Close-up"];
   return (
@@ -20,7 +20,7 @@ export function Gallery({ images, name, available }: { images: string[]; name: s
           <Image
             key={src}
             src={src}
-            alt={i === active ? `${name}: ${labels[i]?.toLowerCase() ?? `view ${i + 1}`}` : ""}
+            alt={i === active ? (i === 0 && coverAlt && coverAlt !== name ? coverAlt : `${name}: ${labels[i]?.toLowerCase() ?? `view ${i + 1}`}`) : ""}
             fill
             priority={i === 0}
             sizes="(min-width: 1024px) 46vw, 100vw"
@@ -52,7 +52,7 @@ export function Gallery({ images, name, available }: { images: string[]; name: s
 function DeliveryBlock({ product }: { product: ProductDTO }) {
   const { postcode, requestPostcode } = useStore();
   const frozenOn = useFrozenRange();
-  if (product.range === "chilled") {
+  if (product.range === "chilled" || (product.range === "both" && (!frozenOn || !postcode || postcode.chilled))) {
     const state = !postcode ? "unknown" : postcode.chilled ? "yes" : "no";
     return (
       <div className={cx("rounded-2xl border p-5", state === "no" ? "border-danger/25 bg-danger-soft" : "border-forest/10 bg-sage")} aria-live="polite">
@@ -194,11 +194,15 @@ export function PurchasePanel({ product, collect = false }: { product: ProductDT
 
 export function BoughtTogether({ product, companions, collect = false }: { product: ProductDTO; companions: ProductDTO[]; collect?: boolean }) {
   const { addProducts, postcode } = useStore();
+  const frozenOn = useFrozenRange();
   const all = [product, ...companions];
   const [selected, setSelected] = useState<number[]>(all.filter((p) => p.available).map((p) => p.id));
   const chosen = all.filter((p) => selected.includes(p.id) && p.available);
   const total = chosen.reduce((s, p) => s + p.pricePence, 0);
-  const undeliverable = !collect && postcode && (product.range === "chilled" ? !postcode.chilled : !postcode.frozen);
+  const undeliverable =
+    !collect &&
+    postcode &&
+    (product.range === "both" ? !postcode.chilled && (!frozenOn || !postcode.frozen) : product.range === "chilled" ? !postcode.chilled : !postcode.frozen);
 
   return (
     <div className="rounded-[2rem] bg-white p-6 shadow-[var(--shadow-card)] md:p-9">

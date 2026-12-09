@@ -51,12 +51,23 @@ export default async function ProductPage({ params, searchParams }: Props) {
 
   // Desserts only suggest other desserts, drinks only suggest other drinks, and neither shows up as suggestions on the other dishes.
   const sameRange = all.filter(
-    (p) => p.range === product.range && p.id !== product.id && (p.category === DESSERT_CATEGORY) === (product.category === DESSERT_CATEGORY) && (p.category === DRINK_CATEGORY) === (product.category === DRINK_CATEGORY),
+    (p) =>
+      (p.range === product.range || p.range === "both" || product.range === "both") &&
+      p.id !== product.id &&
+      (p.category === DESSERT_CATEGORY) === (product.category === DESSERT_CATEGORY) &&
+      (p.category === DRINK_CATEGORY) === (product.category === DRINK_CATEGORY),
   );
   const isMain = MAIN_CATEGORIES.includes(product.category);
-  const companions = sameRange.filter((p) => p.available && (isMain ? !MAIN_CATEGORIES.includes(p.category) : MAIN_CATEGORIES.includes(p.category))).slice(0, 2);
-  const related = [...sameRange.filter((p) => p.category === product.category), ...sameRange.filter((p) => p.category !== product.category && MAIN_CATEGORIES.includes(p.category) === isMain)].slice(0, 4);
-  const chilled = product.range === "chilled";
+  // Related products and add-ons picked in the admin come first; the automatic suggestions fill any remaining places.
+  const picked = (ids: number[]) =>
+    ids.map((id) => all.find((p) => p.id === id && (p.range === product.range || p.range === "both" || product.range === "both"))).filter((p): p is (typeof all)[number] => Boolean(p));
+  const addons = picked(product.addons ?? []).filter((p) => p.available);
+  const autoCompanions = sameRange.filter((p) => p.available && (isMain ? !MAIN_CATEGORIES.includes(p.category) : MAIN_CATEGORIES.includes(p.category)));
+  const companions = addons.length ? addons.slice(0, 2) : autoCompanions.slice(0, 2);
+  const autoRelated = [...sameRange.filter((p) => p.category === product.category), ...sameRange.filter((p) => p.category !== product.category && MAIN_CATEGORIES.includes(p.category) === isMain)];
+  const pickedRelated = picked(product.related ?? []);
+  const related = [...pickedRelated, ...autoRelated.filter((p) => !pickedRelated.some((r) => r.id === p.id))].slice(0, 4);
+  const chilled = product.range !== "frozen";
   const nutritionRows = product.nutrition
     ? [
         ["Energy", `${product.nutrition.energyKcal} kcal`],
@@ -93,18 +104,23 @@ export default async function ProductPage({ params, searchParams }: Props) {
           items={[
             { label: "Home", href: "/" },
             { label: "Shop", href: "/shop" },
-            { label: rangeLabel(product.range), href: `/${product.range}` },
+            { label: rangeLabel(product.range), href: product.range === "frozen" ? "/frozen" : "/chilled" },
             { label: product.name },
           ]}
         />
       </div>
 
       <section className="container-x grid gap-8 py-8 md:py-10 lg:grid-cols-2 lg:gap-16">
-        <Gallery images={product.gallery} name={product.name} available={product.available} />
+        <Gallery images={product.gallery} name={product.name} coverAlt={product.imageAlt} available={product.available} />
 
         <div>
           <div className="flex flex-wrap items-center gap-3">
             <RangeBadge range={product.range} />
+            {product.bestseller && (
+              <span className="inline-flex items-center gap-1.5 rounded-chip bg-gold px-3 py-1.5 text-[0.66rem] font-bold uppercase tracking-[0.14em] text-forest ring-1 ring-gold-muted">
+                <Icon name="star" className="h-3 w-3" /> Bestseller
+              </span>
+            )}
             <Link href={`/shop?category=${product.category}`} className="eyebrow text-forest/65 underline-offset-4 hover:underline">
               {categoryLabel(product.category)}
             </Link>
@@ -115,6 +131,11 @@ export default async function ProductPage({ params, searchParams }: Props) {
           <div className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-3">
             {product.category !== DESSERT_CATEGORY && product.category !== DRINK_CATEGORY && <SpiceLevel level={product.spiceLevel} />}
             <DietaryTags dietary={product.dietary} />
+            {(product.packSize || product.variants[0]?.label) && (
+              <span className="flex items-center gap-1.5 text-xs font-semibold text-forest">
+                <Icon name="box" className="h-4 w-4" /> {product.packSize || product.variants[0]?.label}
+              </span>
+            )}
             {product.servings && (
               <span className="flex items-center gap-1.5 text-xs font-medium text-charcoal/75">
                 <Icon name="users" className="h-4 w-4" /> {product.servings}
@@ -122,24 +143,37 @@ export default async function ProductPage({ params, searchParams }: Props) {
             )}
           </div>
 
-          {/* Allergens are shown before the purchase controls */}
-          <div className="mt-6 rounded-2xl border border-forest/15 bg-white p-4">
+          {/* Allergen information — Chilled Curry Company structure shown before purchase controls */}
+          <div className="mt-6 rounded-2xl border border-forest/20 bg-white p-4">
             <p className="flex items-center gap-2 text-sm font-semibold text-forest">
-              <Icon name="alert" className="h-4 w-4" /> Allergens
+              <Icon name="alert" className="h-4 w-4" /> Allergen information
             </p>
             <p className="mt-1.5 text-sm leading-relaxed text-charcoal/85">
+              Allergens are listed on every pack. Our kitchen handles all 14 major allergens, so we can&apos;t guarantee any dish is free from them. If you have a food allergy or intolerance, please{" "}
+              <Link href="/contact" className="font-semibold text-forest underline underline-offset-4">
+                contact us
+              </Link>{" "}
+              before ordering.
+            </p>
+            <p className="mt-2 text-sm leading-relaxed text-charcoal/85">
               {product.allergens.length ? (
                 <>
                   Contains: <strong className="text-forest">{product.allergens.map((a) => ALLERGENS[a] ?? a).join(", ")}</strong>.
                 </>
               ) : (
-                "No allergens are listed as ingredients in this dish."
+                "No major allergens are listed as ingredients in this dish."
               )}{" "}
               {product.mayContain.length > 0 && <>May contain: {product.mayContain.map((a) => ALLERGENS[a] ?? a).join(", ")}. </>}
-              <a href="#food-information" className="font-semibold text-forest underline underline-offset-4">
-                Full ingredients
-              </a>
+              {product.allergenNotes && <>{product.allergenNotes} </>}
             </p>
+            <div className="mt-2.5 flex flex-wrap gap-x-5 gap-y-1 text-xs font-semibold text-forest">
+              <Link href="/food-information" className="underline underline-offset-4">
+                View full allergen guide
+              </Link>
+              <a href="#food-information" className="underline underline-offset-4">
+                Full ingredients &amp; details
+              </a>
+            </div>
           </div>
 
           <div className="mt-7 border-t border-forest/15 pt-7">
@@ -164,6 +198,12 @@ export default async function ProductPage({ params, searchParams }: Props) {
                   <dt className="font-semibold text-forest">May contain</dt>
                   <dd>{product.mayContain.length ? product.mayContain.map((a) => ALLERGENS[a] ?? a).join(", ") : "No precautionary allergen statement"}</dd>
                 </div>
+                {product.allergenNotes && (
+                  <div>
+                    <dt className="font-semibold text-forest">Additional allergen notes</dt>
+                    <dd>{product.allergenNotes}</dd>
+                  </div>
+                )}
               </dl>
               <p className="mt-3 text-sm leading-relaxed text-charcoal/75">
                 All dishes are prepared in a kitchen that handles the 14 major allergens.{" "}

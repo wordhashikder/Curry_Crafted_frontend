@@ -1,7 +1,7 @@
 "use client";
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import type { BundleDTO, BundleSelection, CartLine, Fulfilment, PostcodeResult, ProductDTO, Quote, UserDTO } from "@/lib/types";
+import type { BundleAddonSelection, BundleDTO, BundleSelection, CartLine, Fulfilment, PostcodeResult, ProductDTO, Quote, UserDTO } from "@/lib/types";
 import { useFrozenRange } from "./site-settings";
 import { Icon, cx } from "./ui";
 
@@ -32,7 +32,7 @@ type Store = {
   quoteLoading: boolean;
   quoteError: string | null;
   addProduct: (product: ProductDTO, opts?: { variantId?: string; qty?: number; openDrawer?: boolean; fulfilment?: Fulfilment }) => AddResult;
-  addBundle: (bundle: BundleDTO, selections: BundleSelection[]) => AddResult;
+  addBundle: (bundle: BundleDTO, selections: BundleSelection[], addons?: BundleAddonSelection[]) => AddResult;
   addProducts: (products: ProductDTO[], opts?: { fulfilment?: Fulfilment }) => AddResult;
   addLines: (lines: CartLine[]) => void;
   setQty: (key: string, qty: number) => void;
@@ -229,16 +229,31 @@ export function StoreProvider({ children, initialUser, initialPostcode }: { chil
       }
       const variant = product.variants.find((v) => v.id === opts.variantId) ?? product.variants[0];
       const qty = Math.max(1, Math.min(opts.qty ?? 1, product.maxPerOrder));
-      const line: CartLine = { key: `p:${product.id}:${variant.id}`, type: "product", productId: product.id, variantId: variant.id, qty };
       const mode = opts.fulfilment ?? "delivery";
-      return gate(product.range, product.name, () => commit([line], `${product.name} added to your basket`, opts.openDrawer, mode), mode);
+      const effectiveRange: "chilled" | "frozen" =
+        product.range === "both"
+          ? mode === "collection" || !frozenOn
+            ? "chilled"
+            : postcode && !postcode.chilled && postcode.frozen
+              ? "frozen"
+              : "chilled"
+          : product.range;
+      const line: CartLine = { key: `p:${product.id}:${variant.id}`, type: "product", productId: product.id, variantId: variant.id, qty, ...(product.range === "both" ? { range: effectiveRange } : {}) };
+      return gate(effectiveRange, product.name, () => commit([line], `${product.name} added to your basket`, opts.openDrawer, mode), mode);
     },
-    [commit, gate, toast],
+    [commit, frozenOn, gate, postcode, toast],
   );
 
   const addBundle = useCallback<Store["addBundle"]>(
-    (bundle, selections) => {
-      const line: CartLine = { key: `b:${bundle.id}:${Date.now().toString(36)}`, type: "bundle", bundleId: bundle.id, selections, qty: 1 };
+    (bundle, selections, addons) => {
+      const line: CartLine = {
+        key: `b:${bundle.id}:${Date.now().toString(36)}`,
+        type: "bundle",
+        bundleId: bundle.id,
+        selections,
+        ...(addons?.length ? { addons } : {}),
+        qty: 1,
+      };
       return gate(bundle.range, bundle.name, () => commit([line], `${bundle.name} added to your basket`, true));
     },
     [commit, gate],
@@ -251,10 +266,18 @@ export function StoreProvider({ children, initialUser, initialPostcode }: { chil
       const mode = opts.fulfilment ?? "delivery";
       if (!items.length) return "blocked";
       const incoming: CartLine[] = items.map((p) => ({ key: `p:${p.id}:${p.variants[0].id}`, type: "product", productId: p.id, variantId: p.variants[0].id, qty: 1 }));
-      const range = items.some((p) => p.range === "chilled") ? "chilled" : "frozen";
+      const range: "chilled" | "frozen" = items.some((p) => p.range === "chilled")
+        ? "chilled"
+        : items.every((p) => p.range === "frozen")
+          ? "frozen"
+          : mode === "collection" || !frozenOn
+            ? "chilled"
+            : postcode && !postcode.chilled && postcode.frozen
+              ? "frozen"
+              : "chilled";
       return gate(range, "these dishes", () => commit(incoming, `${items.length} item${items.length === 1 ? "" : "s"} added to your basket`, true, mode), mode);
     },
-    [commit, gate],
+    [commit, frozenOn, gate, postcode],
   );
 
   const addLines = useCallback((incoming: CartLine[]) => {

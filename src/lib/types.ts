@@ -1,6 +1,11 @@
 /* Shared, client-safe types and helpers. No server imports in this file. */
 
 export type Range = "chilled" | "frozen";
+export type ProductRange = Range | "both";
+
+export function matchesRange(productRange: ProductRange, target: Range): boolean {
+  return productRange === target || productRange === "both";
+}
 
 /** Site-wide settings controlled from the admin dashboard. frozenRangeEnabled false = Chilled-only website. */
 export type SiteSettings = { frozenRangeEnabled: boolean };
@@ -23,7 +28,7 @@ export const DRINK_CATEGORY = "drinks";
 export const SHOP_CATEGORIES = [...CATEGORIES, { id: DESSERT_CATEGORY, label: "Desserts" }, { id: DRINK_CATEGORY, label: "Drinks" }] as const;
 
 /** Starters and Rice & Naan both live in the "sides" category, so they are told apart by dish name. */
-export const STARTER_PATTERN = /bhaji|samosa|pakora|tikki|kabab|kebab/i;
+export const STARTER_PATTERN = /bhajee|bhaji|samosa|pakora|tikki|kabab|kebab/i;
 export const RICE_NAAN_PATTERN = /rice|naan/i;
 
 type MenuDish = { category: string; name: string };
@@ -55,6 +60,7 @@ export const DIET_FILTERS = [
  */
 export function vegClass(p: { category: string; dietary: string[] }): "veg" | "non-veg" | null {
   if (p.category === DESSERT_CATEGORY || p.category === DRINK_CATEGORY) return null;
+  if (p.dietary.includes("not-applicable")) return null;
   if (p.dietary.includes("vegetarian")) return "veg";
   return "non-veg";
 }
@@ -85,7 +91,7 @@ export const DIETARY: Record<string, { label: string; short: string }> = {
   "gluten-free": { label: "No gluten-containing ingredients", short: "NGCI" },
 };
 
-export const SPICE_LABELS = ["Mild", "Gentle heat", "Medium", "Hot"];
+export const SPICE_LABELS = ["Mild", "Gentle Heat", "Medium", "Hot"];
 
 export type Variant = { id: string; label: string; pricePence: number };
 
@@ -103,7 +109,7 @@ export type ProductDTO = {
   id: number;
   slug: string;
   name: string;
-  range: Range;
+  range: ProductRange;
   category: string;
   shortDescription: string;
   description: string;
@@ -116,6 +122,8 @@ export type ProductDTO = {
   ingredients: string;
   allergens: string[];
   mayContain: string[];
+  allergenNotes?: string;
+  packSize?: string;
   nutrition: Nutrition | null;
   storage: string;
   preparation: string[];
@@ -125,12 +133,37 @@ export type ProductDTO = {
   popularity: number;
   featured: boolean;
   createdAt: string;
+  /* Set in the admin Products module. */
+  sku: string | null;
+  imageAlt: string;
+  bestseller: boolean;
+  /** Product ids picked in the admin for "You Might Also Like". */
+  related: number[];
+  /** Product ids picked in the admin as optional add-ons ("Frequently Bought Together"). */
+  addons: number[];
 };
+
+export type BundleFixedItem = { productId: number; slug: string; name: string; qty: number; image: string; available: boolean };
+export type BundleStepOption = {
+  productId: number;
+  slug: string;
+  name: string;
+  image: string;
+  spiceLevel: number;
+  dietary: string[];
+  available: boolean;
+  surchargePence: number;
+};
+export type BundleStep = { id: string; title: string; subtitle: string; requiredQty: number; options: BundleStepOption[] };
+export type BundleAddonOption = { productId: number; slug: string; name: string; image: string; available: boolean };
+export type BundleAddon = { id: string; title: string; pricePence: number; originalPricePence: number; requiredQty: number; options: BundleAddonOption[] };
+export type BundleConfig = { fixedItems: BundleFixedItem[]; steps: BundleStep[]; addons: BundleAddon[] };
 
 export type BundleDTO = {
   id: number;
   slug: string;
   name: string;
+  tagline?: string;
   description: string;
   image: string;
   range: Range;
@@ -138,15 +171,18 @@ export type BundleDTO = {
   mainsCount: number;
   sidesCount: number;
   pricePence: number;
+  originalPricePence?: number;
   /** Largest possible saving versus buying the same items individually at current prices. */
   saveUpToPence: number;
+  config?: BundleConfig | null;
 };
 
-export type BundleSelection = { productId: number; qty: number };
+export type BundleSelection = { productId: number; qty: number; stepId?: string };
+export type BundleAddonSelection = { addonId: string; items: { productId: number; qty: number }[] };
 
 export type CartLine =
-  | { key: string; type: "product"; productId: number; variantId: string; qty: number }
-  | { key: string; type: "bundle"; bundleId: number; selections: BundleSelection[]; qty: number };
+  | { key: string; type: "product"; productId: number; variantId: string; qty: number; range?: Range }
+  | { key: string; type: "bundle"; bundleId: number; selections: BundleSelection[]; addons?: BundleAddonSelection[]; qty: number };
 
 export type PostcodeResult = {
   postcode: string;
@@ -171,12 +207,15 @@ export type QuoteLine = {
   maxQty: number;
   unitPricePence: number;
   lineTotalPence: number;
+  basePricePence?: number;
+  upgradePence?: number;
+  addonPence?: number;
   /** Product/bundle exists, is active, in stock and correctly configured. */
   purchasable: boolean;
   /** Delivery eligibility for this line's range has been confirmed. */
   eligible: boolean;
   issue: string | null;
-  contents: { productId: number; name: string; qty: number }[] | null;
+  contents: { productId: number; name: string; qty: number; included?: boolean; surchargePence?: number; addon?: string }[] | null;
 };
 
 export type GroupSummary = {
@@ -308,8 +347,8 @@ export function formatPriceShort(pence: number): string {
   return pence % 100 === 0 ? `£${pence / 100}` : formatPrice(pence);
 }
 
-export function rangeLabel(range: Range): string {
-  return range === "chilled" ? "Chilled" : "Frozen";
+export function rangeLabel(range: ProductRange): string {
+  return range === "both" ? "Chilled & Frozen" : range === "chilled" ? "Chilled" : "Frozen";
 }
 
 export function categoryLabel(id: string): string {

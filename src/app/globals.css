@@ -546,3 +546,44 @@
     bottom: calc(6rem + var(--bottom-nav-h));
   }
 }
+
+/* Print / Save as PDF menu layout */
+@page {
+  size: A4;
+  margin: 12mm;
+}
+
+@media print {
+  body {
+    background: #ffffff !important;
+    color: #0f2418 !important;
+    padding-bottom: 0 !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  header.site-header,
+  body > header,
+  footer.site-footer,
+  body > footer,
+  .mobile-bottom-nav,
+  .toast-stack,
+  .above-bottom-nav,
+  section.on-dark,
+  section[aria-labelledby="chilled-postcode"],
+  section[aria-labelledby="chilled-info"],
+  section[aria-labelledby="frozen-info"] {
+    display: none !important;
+  }
+  main {
+    padding: 0 !important;
+    margin: 0 !important;
+  }
+  .container-x {
+    max-width: none !important;
+    padding: 0 !important;
+    margin: 0 !important;
+  }
+  .print-menu-sheet {
+    display: block !important;
+  }
+}

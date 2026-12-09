@@ -3,7 +3,20 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useMemo, useState } from "react";
-import { DESSERT_CATEGORY, DRINK_CATEGORY, MAIN_CATEGORIES, formatPrice, type BundleDTO, type ProductDTO, type Range } from "@/lib/types";
+import {
+  DESSERT_CATEGORY,
+  DRINK_CATEGORY,
+  MAIN_CATEGORIES,
+  formatPrice,
+  matchesRange,
+  type BundleAddon,
+  type BundleAddonSelection,
+  type BundleDTO,
+  type BundleSelection,
+  type BundleStep,
+  type ProductDTO,
+  type Range,
+} from "@/lib/types";
 import { bundleContents } from "./blocks";
 import { QuantitySelector } from "./client-ui";
 import { ChilledStatus } from "./postcode";
@@ -11,10 +24,11 @@ import { useFrozenRange } from "./site-settings";
 import { useStore } from "./store";
 import { DietaryTags, Icon, Notice, RangeBadge, SpiceLevel, btn, cx } from "./ui";
 
-const STEPS = ["Choose a bundle", "Select mains", "Select sides", "Review"];
+const LEGACY_STEPS = ["Choose a bundle", "Select mains", "Select sides", "Review"];
+const CONFIGURED_STEPS = ["Choose a bundle", "Pick curries", "Artisan desserts", "Optional add-ons", "Final review"];
 
 function Meter({ label, have, need }: { label: string; have: number; need: number }) {
-  const pct = need === 0 ? 100 : Math.round((have / need) * 100);
+  const pct = need === 0 ? 100 : Math.min(100, Math.round((have / need) * 100));
   const done = have === need;
   return (
     <div>
@@ -44,11 +58,21 @@ export function BundleBuilder({ bundles, products, initialSlug, initialRange }: 
   const [range, setRange] = useState<Range>(preset?.range ?? (frozenOn ? initialRange : undefined) ?? "chilled");
   const [bundleId, setBundleId] = useState<number | null>(preset?.id ?? null);
   const [picks, setPicks] = useState<Record<number, number>>({});
+  // Configured bundle state: stepId -> productId -> qty, and addonId -> productId -> qty
+  const [stepPicks, setStepPicks] = useState<Record<string, Record<number, number>>>({});
+  const [activeAddons, setActiveAddons] = useState<Record<string, boolean>>({});
+  const [addonPicks, setAddonPicks] = useState<Record<string, Record<number, number>>>({});
   const [step, setStep] = useState(preset ? 1 : 0);
   const [done, setDone] = useState(false);
 
   const bundle = bundles.find((b) => b.id === bundleId) ?? null;
-  const pool = useMemo(() => products.filter((p) => p.range === range && p.category !== DESSERT_CATEGORY && p.category !== DRINK_CATEGORY), [products, range]);
+  const cfg = bundle?.config ?? null;
+  const isConfigured = Boolean(cfg);
+  const stepsLabels = isConfigured ? CONFIGURED_STEPS : LEGACY_STEPS;
+  const lastStep = stepsLabels.length - 1;
+
+  // --- Legacy (unconfigured frozen) bundle calculations ---
+  const pool = useMemo(() => products.filter((p) => matchesRange(p.range, range) && p.category !== DESSERT_CATEGORY && p.category !== DRINK_CATEGORY), [products, range]);
   const mains = pool.filter((p) => MAIN_CATEGORIES.includes(p.category));
   const sides = pool.filter((p) => !MAIN_CATEGORIES.includes(p.category));
   const count = (list: ProductDTO[]) => list.reduce((s, p) => s + (picks[p.id] ?? 0), 0);
@@ -56,52 +80,334 @@ export function BundleBuilder({ bundles, products, initialSlug, initialRange }: 
   const sidesHave = count(sides);
   const mainsNeed = bundle?.mainsCount ?? 0;
   const sidesNeed = bundle?.sidesCount ?? 0;
-  const complete = Boolean(bundle) && mainsHave === mainsNeed && sidesHave === sidesNeed;
-  const chosen = pool.filter((p) => (picks[p.id] ?? 0) > 0);
-  const separately = chosen.reduce((s, p) => s + p.pricePence * picks[p.id], 0);
-  const saving = bundle && complete ? separately - bundle.pricePence : 0;
+  const legacyChosen = pool.filter((p) => (picks[p.id] ?? 0) > 0);
+  const legacySeparately = legacyChosen.reduce((s, p) => s + p.pricePence * picks[p.id], 0);
+
+  // --- Configured (Chilled Curry Company-style) bundle calculations ---
+  const cfgSteps = cfg?.steps ?? [];
+  const cfgAddons = cfg?.addons ?? [];
+  const stepHave = (st: BundleStep) => Object.values(stepPicks[st.id] ?? {}).reduce((a, b) => a + b, 0);
+  const allCfgStepsComplete = cfgSteps.length > 0 && cfgSteps.every((st) => stepHave(st) === st.requiredQty);
+
+  const addonHave = (ad: BundleAddon) => Object.values(addonPicks[ad.id] ?? {}).reduce((a, b) => a + b, 0);
+  const allActiveAddonsValid = cfgAddons.every((ad) => !activeAddons[ad.id] || addonHave(ad) === ad.requiredQty);
+
+  const upgradePence = cfgSteps.reduce((sum, st) => {
+    const map = stepPicks[st.id] ?? {};
+    return sum + st.options.reduce((s, o) => s + (map[o.productId] ?? 0) * o.surchargePence, 0);
+  }, 0);
+  const addonPence = cfgAddons.reduce((sum, ad) => sum + (activeAddons[ad.id] ? ad.pricePence : 0), 0);
+  const liveTotalPence = bundle ? bundle.pricePence + (isConfigured ? upgradePence + addonPence : 0) : 0;
+
+  const complete = isConfigured ? Boolean(bundle) && allCfgStepsComplete && allActiveAddonsValid : Boolean(bundle) && mainsHave === mainsNeed && sidesHave === sidesNeed;
+  const baseOriginalPence = bundle?.originalPricePence && bundle.originalPricePence > 0 ? bundle.originalPricePence : legacySeparately;
+  const saving = isConfigured
+    ? bundle && bundle.originalPricePence && bundle.originalPricePence > bundle.pricePence
+      ? bundle.originalPricePence - bundle.pricePence
+      : 0
+    : bundle && complete
+      ? legacySeparately - bundle.pricePence
+      : 0;
+
+  const resetSelections = () => {
+    setPicks({});
+    setStepPicks({});
+    setActiveAddons({});
+    setAddonPicks({});
+  };
 
   const chooseRange = (r: Range) => {
     if (r === range) return;
     setRange(r);
     setBundleId(null);
-    setPicks({});
+    resetSelections();
   };
+
   const chooseBundle = (b: BundleDTO) => {
-    setBundleId(b.id);
-    // Keep existing choices only if they still fit the new bundle's limits.
-    if (mainsHave > b.mainsCount || sidesHave > b.sidesCount) setPicks({});
+    if (b.id !== bundleId) {
+      setBundleId(b.id);
+      resetSelections();
+    }
     setDone(false);
   };
-  const setPick = (p: ProductDTO, qty: number) => setPicks((prev) => ({ ...prev, [p.id]: Math.max(0, qty) }));
 
-  const remaining =
-    !bundle
-      ? "Choose a bundle to begin."
+  const startAgain = () => {
+    resetSelections();
+    setStep(bundle ? 1 : 0);
+  };
+
+  const setPick = (p: ProductDTO, qty: number) => setPicks((prev) => ({ ...prev, [p.id]: Math.max(0, qty) }));
+  const setStepPick = (stepId: string, productId: number, qty: number) =>
+    setStepPicks((prev) => ({
+      ...prev,
+      [stepId]: { ...(prev[stepId] ?? {}), [productId]: Math.max(0, qty) },
+    }));
+
+  const toggleAddon = (ad: BundleAddon) => {
+    const turningOn = !activeAddons[ad.id];
+    setActiveAddons((prev) => ({ ...prev, [ad.id]: turningOn }));
+    if (turningOn) {
+      // Single-option add-ons (e.g. Chicken Pakora, Sheek Kebabs) auto-select immediately.
+      const avail = ad.options.filter((o) => o.available);
+      if (avail.length === 1) {
+        setAddonPicks((prev) => ({ ...prev, [ad.id]: { [avail[0].productId]: ad.requiredQty } }));
+      }
+    } else {
+      setAddonPicks((prev) => {
+        const next = { ...prev };
+        delete next[ad.id];
+        return next;
+      });
+    }
+  };
+
+  const setAddonItemQty = (addonId: string, productId: number, qty: number) =>
+    setAddonPicks((prev) => ({
+      ...prev,
+      [addonId]: { ...(prev[addonId] ?? {}), [productId]: Math.max(0, qty) },
+    }));
+
+  const remaining = !bundle
+    ? "Choose a bundle to begin."
+    : isConfigured
+      ? (() => {
+          for (const st of cfgSteps) {
+            const left = st.requiredQty - stepHave(st);
+            if (left > 0) return `Choose ${left} more in ${st.title.toLowerCase()}.`;
+          }
+          if (!allActiveAddonsValid) return "Finish selecting items for your enabled add-ons.";
+          return "Your bundle is ready to review.";
+        })()
       : mainsHave < mainsNeed
         ? `Choose ${mainsNeed - mainsHave} more main${mainsNeed - mainsHave === 1 ? "" : "s"}.`
         : sidesHave < sidesNeed
           ? `Choose ${sidesNeed - sidesHave} more side${sidesNeed - sidesHave === 1 ? "" : "s"}.`
           : "Your bundle is complete.";
 
-  const canNext = step === 0 ? Boolean(bundle) : step === 1 ? mainsHave === mainsNeed : step === 2 ? sidesHave === sidesNeed : complete;
-  const stepReachable = (i: number) => i === 0 || (Boolean(bundle) && (i === 1 || (i === 2 && mainsHave === mainsNeed) || (i === 3 && complete)));
+  const canNext = !bundle
+    ? false
+    : step === 0
+      ? Boolean(bundle)
+      : isConfigured
+        ? step === 1
+          ? Boolean(cfgSteps[0]) && stepHave(cfgSteps[0]) === cfgSteps[0].requiredQty
+          : step === 2
+            ? Boolean(cfgSteps[1]) && stepHave(cfgSteps[1]) === cfgSteps[1].requiredQty
+            : step === 3
+              ? allActiveAddonsValid
+              : complete
+        : step === 1
+          ? mainsHave === mainsNeed
+          : step === 2
+            ? sidesHave === sidesNeed
+            : complete;
+
+  const stepReachable = (i: number) => {
+    if (i === 0) return true;
+    if (!bundle) return false;
+    if (isConfigured) {
+      const s0Done = Boolean(cfgSteps[0]) && stepHave(cfgSteps[0]) === cfgSteps[0].requiredQty;
+      const s1Done = Boolean(cfgSteps[1]) && stepHave(cfgSteps[1]) === cfgSteps[1].requiredQty;
+      if (i === 1) return true;
+      if (i === 2) return s0Done;
+      if (i === 3) return s0Done && s1Done;
+      if (i === 4) return s0Done && s1Done && allActiveAddonsValid;
+      return false;
+    }
+    return i === 1 || (i === 2 && mainsHave === mainsNeed) || (i === 3 && complete);
+  };
 
   const add = () => {
     if (!bundle || !complete) return;
-    const result = addBundle(
-      bundle,
-      chosen.map((p) => ({ productId: p.id, qty: picks[p.id] })),
-    );
+    let result: string;
+    if (isConfigured) {
+      const selections: BundleSelection[] = [];
+      for (const st of cfgSteps) {
+        const map = stepPicks[st.id] ?? {};
+        for (const opt of st.options) {
+          const q = map[opt.productId] ?? 0;
+          if (q > 0) selections.push({ productId: opt.productId, qty: q, stepId: st.id });
+        }
+      }
+      const addons: BundleAddonSelection[] = [];
+      for (const ad of cfgAddons) {
+        if (!activeAddons[ad.id]) continue;
+        const map = addonPicks[ad.id] ?? {};
+        const items = ad.options
+          .map((o) => ({ productId: o.productId, qty: map[o.productId] ?? 0 }))
+          .filter((it) => it.qty > 0);
+        if (items.length) addons.push({ addonId: ad.id, items });
+      }
+      result = addBundle(bundle, selections, addons);
+    } else {
+      result = addBundle(
+        bundle,
+        legacyChosen.map((p) => ({ productId: p.id, qty: picks[p.id] })),
+      );
+    }
     if (result === "added") {
       setDone(true);
-      setPicks({});
+      resetSelections();
       setStep(0);
       setBundleId(null);
     }
   };
 
-  const picker = (list: ProductDTO[], have: number, need: number, noun: string) => (
+  const renderConfiguredStep = (st: BundleStep) => {
+    const have = stepHave(st);
+    const need = st.requiredQty;
+    const map = stepPicks[st.id] ?? {};
+    // Out-of-stock items sorted to bottom, matching Chilled Curry Company.
+    const ordered = [...st.options].sort((a, b) => Number(b.available) - Number(a.available));
+    return (
+      <div>
+        <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <h2 className="display text-3xl text-forest md:text-4xl">{st.title}</h2>
+            <p className="mt-1.5 text-sm text-charcoal/75" aria-live="polite">
+              {have === need ? `All ${need} chosen. Remove one to swap.` : `${st.subtitle}. You can pick the same item more than once.`}
+            </p>
+          </div>
+          <span className={cx("rounded-chip px-4 py-2 text-sm font-bold tabular-nums", have === need ? "bg-forest text-gold" : "bg-forest/10 text-forest")}>
+            {have} / {need}
+          </span>
+        </div>
+        <ul className="grid gap-4 sm:grid-cols-2">
+          {ordered.map((opt) => {
+            const qty = map[opt.productId] ?? 0;
+            return (
+              <li
+                key={opt.productId}
+                className={cx(
+                  "flex gap-4 rounded-2xl border bg-white p-3 transition-all duration-300",
+                  qty > 0 ? "border-forest shadow-[var(--shadow-card)]" : "border-forest/10",
+                  !opt.available && "opacity-55",
+                )}
+              >
+                <div className="relative h-24 w-24 flex-none overflow-hidden rounded-xl bg-forest">
+                  <Image src={opt.image} alt="" fill sizes="96px" className={cx("object-cover", !opt.available && "grayscale")} />
+                  {qty > 0 && (
+                    <span key={qty} className="pop absolute right-1.5 top-1.5 grid h-6 min-w-6 place-items-center rounded-full bg-gold px-1 text-xs font-bold text-forest">
+                      {qty}
+                    </span>
+                  )}
+                </div>
+                <div className="flex min-w-0 flex-1 flex-col">
+                  <div className="flex items-start justify-between gap-2">
+                    <p className="font-semibold leading-snug text-forest">{opt.name}</p>
+                    {opt.surchargePence > 0 ? (
+                      <span className="flex-none rounded-chip bg-gold/25 px-2 py-0.5 text-xs font-bold tabular-nums text-forest">+{formatPrice(opt.surchargePence)}</span>
+                    ) : (
+                      <span className="flex-none rounded-chip bg-sage px-2 py-0.5 text-[0.68rem] font-semibold text-forest/80">Included</span>
+                    )}
+                  </div>
+                  <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1">
+                    {st.id === "curries" && <SpiceLevel level={opt.spiceLevel} showLabel={false} />}
+                    <DietaryTags dietary={opt.dietary} />
+                  </div>
+                  <div className="mt-auto flex items-center justify-between gap-2 pt-2">
+                    <Link href={`/products/${opt.slug}`} target="_blank" className="text-xs font-semibold text-forest underline underline-offset-4">
+                      Allergens &amp; details<span className="sr-only"> for {opt.name} (opens in a new tab)</span>
+                    </Link>
+                    {!opt.available ? (
+                      <span className="rounded-chip bg-charcoal/10 px-2.5 py-1 text-xs font-semibold text-charcoal/70">Sold out</span>
+                    ) : qty === 0 ? (
+                      <button type="button" disabled={have >= need} onClick={() => setStepPick(st.id, opt.productId, 1)} className={btn("outline", "sm")} aria-label={`Add ${opt.name}`}>
+                        <Icon name="plus" className="h-4 w-4" /> Add
+                      </button>
+                    ) : (
+                      <QuantitySelector size="sm" min={0} value={qty} max={qty + (need - have)} onChange={(q) => setStepPick(st.id, opt.productId, q)} label={`${opt.name} quantity`} />
+                    )}
+                  </div>
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+      </div>
+    );
+  };
+
+  const renderAddonsStep = () => (
+    <div>
+      <div className="mb-5">
+        <h2 className="display text-3xl text-forest md:text-4xl">Optional add-ons</h2>
+        <p className="mt-1.5 text-sm text-charcoal/75">Add discounted extras to complete your bundle, or continue straight to final review.</p>
+      </div>
+      <div className="space-y-4">
+        {cfgAddons.map((ad) => {
+          const enabled = Boolean(activeAddons[ad.id]);
+          const map = addonPicks[ad.id] ?? {};
+          const have = addonHave(ad);
+          const needsPicker = ad.options.length > 1;
+          const ordered = [...ad.options].sort((a, b) => Number(b.available) - Number(a.available));
+          const anyAvail = ad.options.some((o) => o.available);
+          return (
+            <div key={ad.id} className={cx("rounded-3xl border bg-white p-5 transition-all", enabled ? "border-forest shadow-[var(--shadow-card)]" : "border-forest/10")}>
+              <div className="flex flex-wrap items-center justify-between gap-4">
+                <div>
+                  <div className="flex flex-wrap items-center gap-2.5">
+                    <h3 className="display text-2xl text-forest">{ad.title}</h3>
+                    <span className="rounded-chip bg-gold/25 px-2.5 py-0.5 text-xs font-bold tabular-nums text-forest">+{formatPrice(ad.pricePence)}</span>
+                    {ad.originalPricePence > ad.pricePence && (
+                      <span className="text-xs text-charcoal/55 line-through tabular-nums">{formatPrice(ad.originalPricePence)}</span>
+                    )}
+                  </div>
+                  <p className="mt-1 text-xs text-charcoal/70">
+                    {needsPicker ? `Choose ${ad.requiredQty} item${ad.requiredQty === 1 ? "" : "s"}` : `Includes ${ad.requiredQty}× ${ad.options[0]?.name ?? ""}`}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  disabled={!anyAvail}
+                  onClick={() => toggleAddon(ad)}
+                  className={btn(enabled ? "primary" : "outline", "sm")}
+                >
+                  {!anyAvail ? "Sold out" : enabled ? "Added ✓" : `Add · +${formatPrice(ad.pricePence)}`}
+                </button>
+              </div>
+              {enabled && needsPicker && (
+                <div className="mt-4 border-t border-forest/10 pt-4">
+                  <div className="mb-3 flex items-center justify-between text-xs font-semibold text-forest">
+                    <span>Choose {ad.requiredQty}</span>
+                    <span className="tabular-nums">
+                      {have} / {ad.requiredQty}
+                    </span>
+                  </div>
+                  <ul className="grid gap-3 sm:grid-cols-2">
+                    {ordered.map((opt) => {
+                      const q = map[opt.productId] ?? 0;
+                      return (
+                        <li key={opt.productId} className={cx("flex items-center justify-between gap-3 rounded-2xl border p-3", q > 0 ? "border-forest bg-sage/50" : "border-forest/10", !opt.available && "opacity-55")}>
+                          <div className="flex min-w-0 items-center gap-3">
+                            <span className="relative h-12 w-12 flex-none overflow-hidden rounded-lg bg-forest">
+                              <Image src={opt.image} alt="" fill sizes="48px" className={cx("object-cover", !opt.available && "grayscale")} />
+                            </span>
+                            <span className="truncate text-sm font-semibold text-forest">{opt.name}</span>
+                          </div>
+                          {!opt.available ? (
+                            <span className="text-xs text-charcoal/60">Sold out</span>
+                          ) : q === 0 ? (
+                            <button type="button" disabled={have >= ad.requiredQty} onClick={() => setAddonItemQty(ad.id, opt.productId, 1)} className={btn("outline", "sm")}>
+                              Add
+                            </button>
+                          ) : (
+                            <QuantitySelector size="sm" min={0} value={q} max={q + (ad.requiredQty - have)} onChange={(val) => setAddonItemQty(ad.id, opt.productId, val)} label={`${opt.name} quantity`} />
+                          )}
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </div>
+              )}
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+
+  const legacyPicker = (list: ProductDTO[], have: number, need: number, noun: string) => (
     <div>
       <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
         <div>
@@ -162,7 +468,7 @@ export function BundleBuilder({ bundles, products, initialSlug, initialRange }: 
     <div className="pb-28 lg:pb-0">
       {/* Progress */}
       <ol className="no-scrollbar -mx-5 flex gap-2 overflow-x-auto px-5 md:mx-0 md:px-0" aria-label="Bundle steps">
-        {STEPS.map((label, i) => {
+        {stepsLabels.map((label, i) => {
           const state = i === step ? "current" : i < step ? "done" : "todo";
           const reachable = stepReachable(i);
           return (
@@ -173,7 +479,7 @@ export function BundleBuilder({ bundles, products, initialSlug, initialRange }: 
                 onClick={() => setStep(i)}
                 aria-current={state === "current" ? "step" : undefined}
                 className={cx(
-                  "flex h-14 w-full min-w-[9.5rem] items-center gap-3 rounded-btn border px-4 text-left text-sm font-semibold transition-all duration-500 ease-[var(--ease-expo)]",
+                  "flex h-14 w-full min-w-[9rem] items-center gap-3 rounded-btn border px-4 text-left text-sm font-semibold transition-all duration-500 ease-[var(--ease-expo)]",
                   state === "current" && "border-forest bg-forest text-cream",
                   state === "done" && "border-forest/20 bg-sage text-forest",
                   state === "todo" && "border-forest/10 bg-white text-charcoal/55",
@@ -204,16 +510,16 @@ export function BundleBuilder({ bundles, products, initialSlug, initialRange }: 
             <div>
               <h2 className="display text-3xl text-forest md:text-4xl">Choose your bundle</h2>
               {frozenOn && (
-              <>
-              <p className="mt-1.5 text-sm leading-relaxed text-charcoal/75">Bundles are built from one range at a time, because chilled and frozen meals are delivered separately.</p>
-              <div className="mt-5 inline-grid grid-cols-2 gap-1 rounded-btn bg-forest/5 p-1" role="group" aria-label="Bundle range">
-                {(["chilled", "frozen"] as const).map((r) => (
-                  <button key={r} type="button" aria-pressed={range === r} onClick={() => chooseRange(r)} className={cx("flex h-11 items-center gap-2 rounded-md px-6 text-sm font-semibold capitalize transition-colors", range === r ? "bg-forest text-cream" : "text-forest hover:bg-forest/10")}>
-                    <Icon name={r === "chilled" ? "drop" : "snowflake"} className={cx("h-4 w-4", range === r && "text-gold")} /> {r}
-                  </button>
-                ))}
-              </div>
-              </>
+                <>
+                  <p className="mt-1.5 text-sm leading-relaxed text-charcoal/75">Bundles are built from one range at a time, because chilled and frozen meals are delivered separately.</p>
+                  <div className="mt-5 inline-grid grid-cols-2 gap-1 rounded-btn bg-forest/5 p-1" role="group" aria-label="Bundle range">
+                    {(["chilled", "frozen"] as const).map((r) => (
+                      <button key={r} type="button" aria-pressed={range === r} onClick={() => chooseRange(r)} className={cx("flex h-11 items-center gap-2 rounded-md px-6 text-sm font-semibold capitalize transition-colors", range === r ? "bg-forest text-cream" : "text-forest hover:bg-forest/10")}>
+                        <Icon name={r === "chilled" ? "drop" : "snowflake"} className={cx("h-4 w-4", range === r && "text-gold")} /> {r}
+                      </button>
+                    ))}
+                  </div>
+                </>
               )}
               {range === "chilled" ? <ChilledStatus className="mt-4" /> : <p className="mt-4 flex items-center gap-2 text-sm text-charcoal/80"><Icon name="truck" className="h-4 w-4 text-forest" /> Frozen bundles are delivered UK-wide by tracked courier.</p>}
 
@@ -242,10 +548,14 @@ export function BundleBuilder({ bundles, products, initialSlug, initialRange }: 
                         <span className="flex flex-1 flex-col p-5">
                           <span className="mb-3 self-start rounded-chip bg-cream px-3 py-1 text-[0.66rem] font-bold uppercase tracking-wider text-forest ring-1 ring-forest/15">{b.serves}</span>
                           <span className="display text-2xl text-forest">{b.name}</span>
-                          <span className="mt-1 text-sm text-charcoal/75">{bundleContents(b)}</span>
+                          {b.tagline && <span className="mt-0.5 text-xs font-semibold text-forest/70">{b.tagline}</span>}
+                          <span className="mt-1.5 text-sm text-charcoal/75">{b.config ? b.description : bundleContents(b)}</span>
                           <span className="mt-4 flex items-end justify-between gap-2">
-                            <span className="text-xl font-bold tabular-nums text-forest">{formatPrice(b.pricePence)}</span>
-                            {b.saveUpToPence > 0 && <span className="text-xs font-semibold text-charcoal/70">Save up to {formatPrice(b.saveUpToPence)}</span>}
+                            <span className="flex items-baseline gap-1.5">
+                              <span className="text-xl font-bold tabular-nums text-forest">{formatPrice(b.pricePence)}</span>
+                              {b.originalPricePence && b.originalPricePence > b.pricePence && <span className="text-xs text-charcoal/50 line-through tabular-nums">{formatPrice(b.originalPricePence)}</span>}
+                            </span>
+                            {b.saveUpToPence > 0 && <span className="text-xs font-semibold text-forest">Save {formatPrice(b.saveUpToPence)}</span>}
                           </span>
                         </span>
                       </button>
@@ -255,22 +565,126 @@ export function BundleBuilder({ bundles, products, initialSlug, initialRange }: 
             </div>
           )}
 
-          {step === 1 && bundle && picker(mains, mainsHave, mainsNeed, "main")}
-          {step === 2 && bundle && picker(sides, sidesHave, sidesNeed, "side")}
+          {/* Configured bundle steps */}
+          {isConfigured && bundle && step === 1 && cfgSteps[0] && renderConfiguredStep(cfgSteps[0])}
+          {isConfigured && bundle && step === 2 && cfgSteps[1] && renderConfiguredStep(cfgSteps[1])}
+          {isConfigured && bundle && step === 3 && renderAddonsStep()}
 
-          {step === 3 && bundle && (
+          {isConfigured && bundle && cfg && step === 4 && (
+            <div className="space-y-6">
+              <div>
+                <h2 className="display text-3xl text-forest md:text-4xl">Final review — {bundle.name}</h2>
+                <p className="mt-1.5 text-sm text-charcoal/75">Check your included staples, curries, desserts and add-ons before adding to your basket.</p>
+              </div>
+
+              <div className="rounded-3xl bg-white p-5 shadow-[var(--shadow-card)]">
+                <p className="text-xs font-bold uppercase tracking-wider text-forest/65">Included staples</p>
+                <ul className="mt-3 divide-y divide-forest/10 text-sm">
+                  {cfg.fixedItems.map((fx) => (
+                    <li key={fx.slug} className="flex items-center justify-between py-2.5">
+                      <span className="font-medium text-forest">
+                        {fx.qty}× {fx.name}
+                      </span>
+                      <span className="rounded-chip bg-sage px-2.5 py-0.5 text-xs font-semibold text-forest">Included</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+
+              {cfgSteps.map((st, idx) => {
+                const map = stepPicks[st.id] ?? {};
+                const chosenOpts = st.options.filter((o) => (map[o.productId] ?? 0) > 0);
+                return (
+                  <div key={st.id} className="rounded-3xl bg-white p-5 shadow-[var(--shadow-card)]">
+                    <div className="flex items-center justify-between">
+                      <p className="text-xs font-bold uppercase tracking-wider text-forest/65">{st.title}</p>
+                      <button type="button" onClick={() => setStep(idx + 1)} className="text-xs font-semibold text-forest underline underline-offset-4">
+                        Edit
+                      </button>
+                    </div>
+                    <ul className="mt-3 divide-y divide-forest/10 text-sm">
+                      {chosenOpts.map((o) => {
+                        const q = map[o.productId];
+                        return (
+                          <li key={o.productId} className="flex items-center justify-between py-2.5">
+                            <span className="font-medium text-forest">
+                              {q}× {o.name}
+                            </span>
+                            {o.surchargePence > 0 ? (
+                              <span className="font-semibold tabular-nums text-forest">+{formatPrice(o.surchargePence * q)}</span>
+                            ) : (
+                              <span className="text-xs text-charcoal/65">Included</span>
+                            )}
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  </div>
+                );
+              })}
+
+              <div className="rounded-3xl bg-white p-5 shadow-[var(--shadow-card)]">
+                <div className="flex items-center justify-between">
+                  <p className="text-xs font-bold uppercase tracking-wider text-forest/65">Optional add-ons</p>
+                  <button type="button" onClick={() => setStep(3)} className="text-xs font-semibold text-forest underline underline-offset-4">
+                    Edit
+                  </button>
+                </div>
+                {cfgAddons.some((ad) => activeAddons[ad.id]) ? (
+                  <ul className="mt-3 divide-y divide-forest/10 text-sm">
+                    {cfgAddons
+                      .filter((ad) => activeAddons[ad.id])
+                      .map((ad) => {
+                        const map = addonPicks[ad.id] ?? {};
+                        const items = ad.options
+                          .filter((o) => (map[o.productId] ?? 0) > 0)
+                          .map((o) => `${map[o.productId]}× ${o.name}`)
+                          .join(", ");
+                        return (
+                          <li key={ad.id} className="flex items-center justify-between gap-3 py-2.5">
+                            <span className="font-medium text-forest">
+                              {ad.title} <span className="text-xs font-normal text-charcoal/70">({items})</span>
+                            </span>
+                            <span className="font-semibold tabular-nums text-forest">+{formatPrice(ad.pricePence)}</span>
+                          </li>
+                        );
+                      })}
+                  </ul>
+                ) : (
+                  <p className="mt-2 text-sm text-charcoal/65">No optional add-ons selected.</p>
+                )}
+              </div>
+
+              <div className="flex flex-wrap items-center gap-4">
+                <button type="button" onClick={() => setStep(step - 1)} className="text-sm font-semibold text-forest underline underline-offset-4">
+                  Previous step
+                </button>
+                <button type="button" onClick={startAgain} className="text-sm font-semibold text-charcoal/70 underline underline-offset-4">
+                  Start bundle again
+                </button>
+              </div>
+            </div>
+          )}
+
+          {/* Legacy (frozen) bundle steps */}
+          {!isConfigured && step === 1 && bundle && legacyPicker(mains, mainsHave, mainsNeed, "main")}
+          {!isConfigured && step === 2 && bundle && legacyPicker(sides, sidesHave, sidesNeed, "side")}
+
+          {!isConfigured && step === 3 && bundle && (
             <div>
               <h2 className="display text-3xl text-forest md:text-4xl">Review your {bundle.name}</h2>
               <p className="mt-1.5 text-sm text-charcoal/75">Check everything looks right, then add the bundle to your basket.</p>
               <ul className="mt-6 divide-y divide-forest/10 rounded-3xl bg-white px-5 shadow-[var(--shadow-card)]">
-                {chosen.map((p) => (
+                {legacyChosen.map((p) => (
                   <li key={p.id} className="flex items-center gap-4 py-4">
                     <span className="relative h-16 w-16 flex-none overflow-hidden rounded-xl bg-forest">
                       <Image src={p.image} alt="" fill sizes="64px" className="object-cover" />
                     </span>
                     <span className="min-w-0 flex-1">
                       <span className="block font-semibold text-forest">{p.name}</span>
-                      <span className="text-xs text-charcoal/65">{MAIN_CATEGORIES.includes(p.category) ? "Main" : "Side"} · {p.variants[0]?.label}</span>
+                      <span className="text-xs text-charcoal/65">
+                        {MAIN_CATEGORIES.includes(p.category) ? "Main" : "Side"} · {p.variants[0]?.label}
+                      </span>
                     </span>
                     <span className="text-sm font-semibold tabular-nums text-forest">× {picks[p.id]}</span>
                     <span className="w-16 text-right text-sm tabular-nums text-charcoal/65">{formatPrice(p.pricePence * picks[p.id])}</span>
@@ -284,22 +698,48 @@ export function BundleBuilder({ bundles, products, initialSlug, initialRange }: 
           )}
         </div>
 
-        {/* Summary */}
+        {/* Sticky live summary ("Your bundle so far") */}
         <aside aria-label="Bundle summary" className="on-dark hidden h-fit rounded-3xl bg-forest p-6 text-cream lg:sticky lg:top-24 lg:block">
           <div className="flex items-center justify-between gap-3">
-            <p className="eyebrow text-gold">Your bundle</p>
+            <p className="eyebrow text-gold">Your bundle so far</p>
             <RangeBadge range={range} size="sm" />
           </div>
           <p className="display mt-3 text-3xl">{bundle?.name ?? "Not chosen yet"}</p>
-          {bundle && (
+          {bundle?.tagline && <p className="mt-1 text-xs text-cream/70">{bundle.tagline}</p>}
+
+          {bundle && isConfigured && cfg && (
+            <>
+              <div className="mt-5 space-y-4">
+                {cfgSteps.map((st) => (
+                  <Meter key={st.id} label={st.title.replace(/^Pick Your /i, "")} have={stepHave(st)} need={st.requiredQty} />
+                ))}
+              </div>
+              <div className="mt-5 border-t border-cream/15 pt-4">
+                <p className="text-[0.68rem] font-bold uppercase tracking-wider text-gold/90">Included staples</p>
+                <ul className="mt-2 space-y-1 text-xs text-cream/85">
+                  {cfg.fixedItems.map((fx) => (
+                    <li key={fx.slug} className="flex justify-between gap-2">
+                      <span>
+                        {fx.qty}× {fx.name}
+                      </span>
+                      <span className="text-cream/60">Included</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            </>
+          )}
+
+          {bundle && !isConfigured && (
             <div className="mt-6 space-y-5">
               <Meter label="Mains" have={mainsHave} need={mainsNeed} />
               <Meter label="Sides" have={sidesHave} need={sidesNeed} />
             </div>
           )}
-          {chosen.length > 0 && (
+
+          {!isConfigured && legacyChosen.length > 0 && (
             <ul className="mt-6 space-y-1.5 border-t border-cream/15 pt-5 text-sm text-cream/85">
-              {chosen.map((p) => (
+              {legacyChosen.map((p) => (
                 <li key={p.id} className="flex justify-between gap-3">
                   <span className="truncate">{p.name}</span>
                   <span className="tabular-nums text-cream/65">× {picks[p.id]}</span>
@@ -307,20 +747,38 @@ export function BundleBuilder({ bundles, products, initialSlug, initialRange }: 
               ))}
             </ul>
           )}
-          <p className="mt-6 flex items-start gap-2 text-sm text-cream/80" aria-live="polite">
+
+          <p className="mt-5 flex items-start gap-2 text-sm text-cream/80" aria-live="polite">
             <Icon name={complete ? "check" : "info"} className="mt-0.5 h-4 w-4 flex-none text-gold" /> {remaining}
           </p>
+
           {bundle && (
             <dl className="mt-5 space-y-1.5 border-t border-cream/15 pt-5 text-sm">
-              {chosen.length > 0 && (
+              {baseOriginalPence > bundle.pricePence && (
                 <div className="flex justify-between text-cream/70">
-                  <dt>Bought separately{complete ? "" : " (so far)"}</dt>
-                  <dd className="tabular-nums">{formatPrice(separately)}</dd>
+                  <dt>If bought separately</dt>
+                  <dd className="tabular-nums line-through">{formatPrice(baseOriginalPence)}</dd>
                 </div>
               )}
-              <div className="flex items-baseline justify-between">
-                <dt className="font-semibold">Bundle price</dt>
-                <dd className="text-2xl font-bold tabular-nums">{formatPrice(bundle.pricePence)}</dd>
+              <div className="flex justify-between text-cream/85">
+                <dt>Bundle base price</dt>
+                <dd className="tabular-nums">{formatPrice(bundle.pricePence)}</dd>
+              </div>
+              {isConfigured && upgradePence > 0 && (
+                <div className="flex justify-between text-gold">
+                  <dt>Premium upgrades</dt>
+                  <dd className="tabular-nums">+{formatPrice(upgradePence)}</dd>
+                </div>
+              )}
+              {isConfigured && addonPence > 0 && (
+                <div className="flex justify-between text-gold">
+                  <dt>Add-ons</dt>
+                  <dd className="tabular-nums">+{formatPrice(addonPence)}</dd>
+                </div>
+              )}
+              <div className="flex items-baseline justify-between border-t border-cream/15 pt-2">
+                <dt className="font-semibold">Final total</dt>
+                <dd className="text-2xl font-bold tabular-nums">{formatPrice(liveTotalPence)}</dd>
               </div>
               {saving > 0 && (
                 <div key={saving} className="pop flex justify-between rounded-xl bg-gold px-3 py-2 font-bold text-forest">
@@ -330,13 +788,19 @@ export function BundleBuilder({ bundles, products, initialSlug, initialRange }: 
               )}
             </dl>
           )}
-          {step < 3 ? (
+
+          {step < lastStep ? (
             <button type="button" disabled={!canNext} onClick={() => setStep(step + 1)} className={btn("gold", "md", "mt-6 w-full")}>
-              Continue to {STEPS[step + 1].toLowerCase()} <Icon name="arrow-right" className="h-4 w-4" />
+              Continue to {stepsLabels[step + 1].toLowerCase()} <Icon name="arrow-right" className="h-4 w-4" />
             </button>
           ) : (
             <button type="button" disabled={!complete} onClick={add} className={btn("gold", "md", "mt-6 w-full")}>
-              Add bundle to basket
+              Add bundle to basket · {formatPrice(liveTotalPence)}
+            </button>
+          )}
+          {step > 0 && (
+            <button type="button" onClick={startAgain} className="mt-3 w-full text-center text-xs font-semibold text-cream/70 underline underline-offset-4 hover:text-cream">
+              Start bundle again
             </button>
           )}
         </aside>
@@ -347,14 +811,14 @@ export function BundleBuilder({ bundles, products, initialSlug, initialRange }: 
         <div className="flex items-center gap-3">
           <div className="min-w-0 flex-1">
             <p className="truncate text-sm font-semibold">
-              {bundle ? `${bundle.name} · ${formatPrice(bundle.pricePence)}` : "Choose a bundle"}
+              {bundle ? `${bundle.name} · ${formatPrice(liveTotalPence)}` : "Choose a bundle"}
               {saving > 0 && <span className="ml-2 text-gold">Save {formatPrice(saving)}</span>}
             </p>
             <p className="truncate text-xs text-cream/75" aria-live="polite">
-              {bundle ? `${mainsHave}/${mainsNeed} mains · ${sidesHave}/${sidesNeed} sides · ${remaining}` : remaining}
+              {remaining}
             </p>
           </div>
-          {step < 3 ? (
+          {step < lastStep ? (
             <button type="button" disabled={!canNext} onClick={() => setStep(step + 1)} className={btn("gold", "md", "flex-none")}>
               Next <Icon name="arrow-right" className="h-4 w-4" />
             </button>

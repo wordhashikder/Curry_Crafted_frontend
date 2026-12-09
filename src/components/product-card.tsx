@@ -5,8 +5,9 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { DESSERT_CATEGORY, DRINK_CATEGORY, type ProductDTO } from "@/lib/types";
 import { Reveal } from "./client-ui";
+import { useFrozenRange } from "./site-settings";
 import { useStore } from "./store";
-import { DietaryTags, Icon, Price, RangeBadge, SpiceLevel, btn, cx } from "./ui";
+import { DietaryTags, Icon, Price, SpiceLevel, btn, cx } from "./ui";
 
 /** Add-to-basket control with every state: default, added, needs postcode, not deliverable, unavailable. */
 export function AddButton({
@@ -32,6 +33,7 @@ export function AddButton({
   collect?: boolean;
 }) {
   const { addProduct, postcode } = useStore();
+  const frozenOn = useFrozenRange();
   const [added, setAdded] = useState(false);
 
   useEffect(() => {
@@ -47,10 +49,13 @@ export function AddButton({
       </button>
     );
   }
-  const undeliverable = !collect && postcode && (product.range === "chilled" ? !postcode.chilled : !postcode.frozen);
+  const undeliverable =
+    !collect &&
+    postcode &&
+    (product.range === "both" ? !postcode.chilled && (!frozenOn || !postcode.frozen) : product.range === "chilled" ? !postcode.chilled : !postcode.frozen);
   if (undeliverable) {
     return (
-      <button type="button" disabled title={`${product.range === "chilled" ? "Chilled" : "Frozen"} delivery isn't available for ${postcode.postcode}`} className={btn("outline", size, className)}>
+      <button type="button" disabled title={`${product.range === "frozen" ? "Frozen" : "Chilled"} delivery isn't available for ${postcode.postcode}`} className={btn("outline", size, className)}>
         Not available in {postcode.outward}
       </button>
     );
@@ -102,7 +107,6 @@ export function ProductCard({ product, index = 0, priority = false, collect = fa
           View details <Icon name="arrow-right" className="h-4 w-4 text-gold" />
         </span>
       </Link>
-      <RangeBadge range={product.range} className="absolute left-2 top-2 shadow-sm sm:left-3 sm:top-3" />
       {!product.available && <span className="absolute right-3 top-3 rounded-chip bg-charcoal px-3 py-1.5 text-[0.62rem] font-bold uppercase tracking-wider text-cream">Unavailable</span>}
 
       <div className="flex flex-1 flex-col p-3 sm:p-5">
