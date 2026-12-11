@@ -69,7 +69,7 @@ export default async function DeliveryPage() {
               </tbody>
             </table>
           </div>
-          <SampleNote className="mt-4 max-w-3xl">All charges, minimums, days, slots and cut-offs are read from the store configuration and currently hold placeholder values awaiting Curry Crafted&apos;s confirmed delivery policy.</SampleNote>
+          <SampleNote className="mt-4 max-w-3xl">Chilled delivery runs Friday and Saturday with a £20 minimum order, £4 delivery fee (free on orders of £30 or more), and a provisional 8pm previous-day ordering cut-off.</SampleNote>
         </section>
 
         <section aria-labelledby="schedule-heading" className="grid gap-10 lg:grid-cols-12">

@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect } from "react";
+import { useFrozenRange } from "./site-settings";
 import { Icon, cx } from "./ui";
 
 /* Fixed bottom navigation for phones and tablets (below the lg breakpoint, where the desktop nav is hidden).
@@ -25,6 +26,8 @@ const HIDDEN_ON = ["/checkout"];
 
 export function MobileBottomNav() {
   const pathname = usePathname();
+  const frozenOn = useFrozenRange();
+  const tabs = frozenOn ? TABS : TABS.filter((t) => t.href !== "/chilled");
   const hidden = HIDDEN_ON.some((p) => pathname === p);
 
   // Tell the page to reserve room for the bar (see globals.css) only while it is shown.
@@ -38,8 +41,8 @@ export function MobileBottomNav() {
 
   return (
     <nav aria-label="Mobile" className="mobile-bottom-nav on-dark fixed inset-x-0 bottom-0 z-40 border-t border-gold/25 bg-forest text-cream shadow-[0_-10px_30px_-14px_rgba(0,0,0,0.55)] lg:hidden">
-      <ul className="mx-auto grid h-16 max-w-3xl grid-cols-6">
-        {TABS.map((tab) => {
+      <ul className={cx("mx-auto grid h-16 max-w-3xl", frozenOn ? "grid-cols-6" : "grid-cols-5")}>
+        {tabs.map((tab) => {
           const active = isActive(tab.href, pathname);
           return (
             <li key={tab.href} className="min-w-0">

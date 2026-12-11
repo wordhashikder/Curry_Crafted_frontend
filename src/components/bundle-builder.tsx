@@ -24,8 +24,8 @@ import { useFrozenRange } from "./site-settings";
 import { useStore } from "./store";
 import { DietaryTags, Icon, Notice, RangeBadge, SpiceLevel, btn, cx } from "./ui";
 
-const LEGACY_STEPS = ["Choose a bundle", "Select mains", "Select sides", "Review"];
-const CONFIGURED_STEPS = ["Choose a bundle", "Pick curries", "Artisan desserts", "Optional add-ons", "Final review"];
+const LEGACY_STEPS = ["Choose Bundle", "Select Mains", "Select Sides", "Review"];
+const CONFIGURED_STEPS = ["Choose Bundle", "Choose Curries", "Rice, Naan & Dessert", "Review Your Bundle"];
 
 function Meter({ label, have, need }: { label: string; have: number; need: number }) {
   const pct = need === 0 ? 100 : Math.min(100, Math.round((have / need) * 100));
@@ -83,15 +83,23 @@ export function BundleBuilder({ bundles, products, initialSlug, initialRange }: 
   const legacyChosen = pool.filter((p) => (picks[p.id] ?? 0) > 0);
   const legacySeparately = legacyChosen.reduce((s, p) => s + p.pricePence * picks[p.id], 0);
 
-  // --- Configured (Chilled Curry Company-style) bundle calculations ---
+  // --- Configured 4-step bundle calculations ---
   const cfgSteps = cfg?.steps ?? [];
   const cfgAddons = cfg?.addons ?? [];
+  const curryStep = cfgSteps.find((s) => s.id === "curries") ?? cfgSteps[0] ?? null;
+  const companionSteps = cfgSteps.filter((s) => s.id !== curryStep?.id);
   const stepHave = (st: BundleStep) => Object.values(stepPicks[st.id] ?? {}).reduce((a, b) => a + b, 0);
+  const curryStepComplete = Boolean(curryStep) && stepHave(curryStep!) === curryStep!.requiredQty;
+  const companionStepsComplete = companionSteps.every((st) => stepHave(st) === st.requiredQty);
   const allCfgStepsComplete = cfgSteps.length > 0 && cfgSteps.every((st) => stepHave(st) === st.requiredQty);
 
   const addonHave = (ad: BundleAddon) => Object.values(addonPicks[ad.id] ?? {}).reduce((a, b) => a + b, 0);
   const allActiveAddonsValid = cfgAddons.every((ad) => !activeAddons[ad.id] || addonHave(ad) === ad.requiredQty);
 
+  const upgradeQty = cfgSteps.reduce((sum, st) => {
+    const map = stepPicks[st.id] ?? {};
+    return sum + st.options.reduce((s, o) => s + (o.surchargePence > 0 ? (map[o.productId] ?? 0) : 0), 0);
+  }, 0);
   const upgradePence = cfgSteps.reduce((sum, st) => {
     const map = stepPicks[st.id] ?? {};
     return sum + st.options.reduce((s, o) => s + (map[o.productId] ?? 0) * o.surchargePence, 0);
@@ -100,14 +108,18 @@ export function BundleBuilder({ bundles, products, initialSlug, initialRange }: 
   const liveTotalPence = bundle ? bundle.pricePence + (isConfigured ? upgradePence + addonPence : 0) : 0;
 
   const complete = isConfigured ? Boolean(bundle) && allCfgStepsComplete && allActiveAddonsValid : Boolean(bundle) && mainsHave === mainsNeed && sidesHave === sidesNeed;
-  const baseOriginalPence = bundle?.originalPricePence && bundle.originalPricePence > 0 ? bundle.originalPricePence : legacySeparately;
-  const saving = isConfigured
-    ? bundle && bundle.originalPricePence && bundle.originalPricePence > bundle.pricePence
-      ? bundle.originalPricePence - bundle.pricePence
-      : 0
-    : bundle && complete
-      ? legacySeparately - bundle.pricePence
-      : 0;
+
+  // Compute true "if bought separately" value from the actual selected dishes, fixed staples, and enabled add-ons.
+  const cfgSeparatelyPence = isConfigured && cfg
+    ? cfg.fixedItems.reduce((sum, fx) => sum + (fx.pricePence ?? 0) * fx.qty, 0) +
+      cfgSteps.reduce((sum, st) => {
+        const map = stepPicks[st.id] ?? {};
+        return sum + st.options.reduce((s, o) => s + (map[o.productId] ?? 0) * (o.pricePence ?? 0), 0);
+      }, 0) +
+      cfgAddons.reduce((sum, ad) => sum + (activeAddons[ad.id] ? ad.originalPricePence : 0), 0)
+    : 0;
+  const separatelyPence = isConfigured ? (complete ? cfgSeparatelyPence : 0) : complete ? legacySeparately : 0;
+  const saving = bundle && complete && separatelyPence > liveTotalPence ? separatelyPence - liveTotalPence : 0;
 
   const resetSelections = () => {
     setPicks({});
@@ -190,12 +202,10 @@ export function BundleBuilder({ bundles, products, initialSlug, initialRange }: 
       ? Boolean(bundle)
       : isConfigured
         ? step === 1
-          ? Boolean(cfgSteps[0]) && stepHave(cfgSteps[0]) === cfgSteps[0].requiredQty
+          ? curryStepComplete
           : step === 2
-            ? Boolean(cfgSteps[1]) && stepHave(cfgSteps[1]) === cfgSteps[1].requiredQty
-            : step === 3
-              ? allActiveAddonsValid
-              : complete
+            ? companionStepsComplete && allActiveAddonsValid
+            : complete
         : step === 1
           ? mainsHave === mainsNeed
           : step === 2
@@ -206,12 +216,9 @@ export function BundleBuilder({ bundles, products, initialSlug, initialRange }: 
     if (i === 0) return true;
     if (!bundle) return false;
     if (isConfigured) {
-      const s0Done = Boolean(cfgSteps[0]) && stepHave(cfgSteps[0]) === cfgSteps[0].requiredQty;
-      const s1Done = Boolean(cfgSteps[1]) && stepHave(cfgSteps[1]) === cfgSteps[1].requiredQty;
       if (i === 1) return true;
-      if (i === 2) return s0Done;
-      if (i === 3) return s0Done && s1Done;
-      if (i === 4) return s0Done && s1Done && allActiveAddonsValid;
+      if (i === 2) return curryStepComplete;
+      if (i === 3) return curryStepComplete && companionStepsComplete && allActiveAddonsValid;
       return false;
     }
     return i === 1 || (i === 2 && mainsHave === mainsNeed) || (i === 3 && complete);
@@ -565,40 +572,53 @@ export function BundleBuilder({ bundles, products, initialSlug, initialRange }: 
             </div>
           )}
 
-          {/* Configured bundle steps */}
-          {isConfigured && bundle && step === 1 && cfgSteps[0] && renderConfiguredStep(cfgSteps[0])}
-          {isConfigured && bundle && step === 2 && cfgSteps[1] && renderConfiguredStep(cfgSteps[1])}
-          {isConfigured && bundle && step === 3 && renderAddonsStep()}
+          {/* Configured 4-step bundle flow */}
+          {isConfigured && bundle && step === 1 && curryStep && renderConfiguredStep(curryStep)}
+          {isConfigured && bundle && step === 2 && (
+            <div className="space-y-10">
+              {companionSteps.map((st) => (
+                <div key={st.id}>{renderConfiguredStep(st)}</div>
+              ))}
+              {cfgAddons.length > 0 && (
+                <div className="border-t border-forest/15 pt-8">
+                  {renderAddonsStep()}
+                </div>
+              )}
+            </div>
+          )}
 
-          {isConfigured && bundle && cfg && step === 4 && (
+          {isConfigured && bundle && cfg && step === 3 && (
             <div className="space-y-6">
               <div>
-                <h2 className="display text-3xl text-forest md:text-4xl">Final review — {bundle.name}</h2>
-                <p className="mt-1.5 text-sm text-charcoal/75">Check your included staples, curries, desserts and add-ons before adding to your basket.</p>
+                <h2 className="display text-3xl text-forest md:text-4xl">Review your {bundle.name}</h2>
+                <p className="mt-1.5 text-sm text-charcoal/75">Check your selections, Lamb supplements and final price before adding to your basket.</p>
               </div>
 
-              <div className="rounded-3xl bg-white p-5 shadow-[var(--shadow-card)]">
-                <p className="text-xs font-bold uppercase tracking-wider text-forest/65">Included staples</p>
-                <ul className="mt-3 divide-y divide-forest/10 text-sm">
-                  {cfg.fixedItems.map((fx) => (
-                    <li key={fx.slug} className="flex items-center justify-between py-2.5">
-                      <span className="font-medium text-forest">
-                        {fx.qty}× {fx.name}
-                      </span>
-                      <span className="rounded-chip bg-sage px-2.5 py-0.5 text-xs font-semibold text-forest">Included</span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
+              {cfg.fixedItems.length > 0 && (
+                <div className="rounded-3xl bg-white p-5 shadow-[var(--shadow-card)]">
+                  <p className="text-xs font-bold uppercase tracking-wider text-forest/65">Included staples</p>
+                  <ul className="mt-3 divide-y divide-forest/10 text-sm">
+                    {cfg.fixedItems.map((fx) => (
+                      <li key={fx.slug} className="flex items-center justify-between py-2.5">
+                        <span className="font-medium text-forest">
+                          {fx.qty}× {fx.name}
+                        </span>
+                        <span className="rounded-chip bg-sage px-2.5 py-0.5 text-xs font-semibold text-forest">Included</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
 
-              {cfgSteps.map((st, idx) => {
+              {cfgSteps.map((st) => {
                 const map = stepPicks[st.id] ?? {};
                 const chosenOpts = st.options.filter((o) => (map[o.productId] ?? 0) > 0);
+                const editStep = st.id === curryStep?.id ? 1 : 2;
                 return (
                   <div key={st.id} className="rounded-3xl bg-white p-5 shadow-[var(--shadow-card)]">
                     <div className="flex items-center justify-between">
                       <p className="text-xs font-bold uppercase tracking-wider text-forest/65">{st.title}</p>
-                      <button type="button" onClick={() => setStep(idx + 1)} className="text-xs font-semibold text-forest underline underline-offset-4">
+                      <button type="button" onClick={() => setStep(editStep)} className="text-xs font-semibold text-forest underline underline-offset-4">
                         Edit
                       </button>
                     </div>
@@ -611,7 +631,9 @@ export function BundleBuilder({ bundles, products, initialSlug, initialRange }: 
                               {q}× {o.name}
                             </span>
                             {o.surchargePence > 0 ? (
-                              <span className="font-semibold tabular-nums text-forest">+{formatPrice(o.surchargePence * q)}</span>
+                              <span className="rounded-chip bg-gold/25 px-2.5 py-0.5 text-xs font-bold tabular-nums text-forest">
+                                +{formatPrice(o.surchargePence * q)} Lamb
+                              </span>
                             ) : (
                               <span className="text-xs text-charcoal/65">Included</span>
                             )}
@@ -623,36 +645,77 @@ export function BundleBuilder({ bundles, products, initialSlug, initialRange }: 
                 );
               })}
 
-              <div className="rounded-3xl bg-white p-5 shadow-[var(--shadow-card)]">
-                <div className="flex items-center justify-between">
-                  <p className="text-xs font-bold uppercase tracking-wider text-forest/65">Optional add-ons</p>
-                  <button type="button" onClick={() => setStep(3)} className="text-xs font-semibold text-forest underline underline-offset-4">
-                    Edit
-                  </button>
+              {cfgAddons.length > 0 && (
+                <div className="rounded-3xl bg-white p-5 shadow-[var(--shadow-card)]">
+                  <div className="flex items-center justify-between">
+                    <p className="text-xs font-bold uppercase tracking-wider text-forest/65">Optional add-ons</p>
+                    <button type="button" onClick={() => setStep(2)} className="text-xs font-semibold text-forest underline underline-offset-4">
+                      Edit
+                    </button>
+                  </div>
+                  {cfgAddons.some((ad) => activeAddons[ad.id]) ? (
+                    <ul className="mt-3 divide-y divide-forest/10 text-sm">
+                      {cfgAddons
+                        .filter((ad) => activeAddons[ad.id])
+                        .map((ad) => {
+                          const map = addonPicks[ad.id] ?? {};
+                          const items = ad.options
+                            .filter((o) => (map[o.productId] ?? 0) > 0)
+                            .map((o) => `${map[o.productId]}× ${o.name}`)
+                            .join(", ");
+                          return (
+                            <li key={ad.id} className="flex items-center justify-between gap-3 py-2.5">
+                              <span className="font-medium text-forest">
+                                {ad.title} <span className="text-xs font-normal text-charcoal/70">({items})</span>
+                              </span>
+                              <span className="font-semibold tabular-nums text-forest">+{formatPrice(ad.pricePence)}</span>
+                            </li>
+                          );
+                        })}
+                    </ul>
+                  ) : (
+                    <p className="mt-2 text-sm text-charcoal/65">No optional add-ons selected.</p>
+                  )}
                 </div>
-                {cfgAddons.some((ad) => activeAddons[ad.id]) ? (
-                  <ul className="mt-3 divide-y divide-forest/10 text-sm">
-                    {cfgAddons
-                      .filter((ad) => activeAddons[ad.id])
-                      .map((ad) => {
-                        const map = addonPicks[ad.id] ?? {};
-                        const items = ad.options
-                          .filter((o) => (map[o.productId] ?? 0) > 0)
-                          .map((o) => `${map[o.productId]}× ${o.name}`)
-                          .join(", ");
-                        return (
-                          <li key={ad.id} className="flex items-center justify-between gap-3 py-2.5">
-                            <span className="font-medium text-forest">
-                              {ad.title} <span className="text-xs font-normal text-charcoal/70">({items})</span>
-                            </span>
-                            <span className="font-semibold tabular-nums text-forest">+{formatPrice(ad.pricePence)}</span>
-                          </li>
-                        );
-                      })}
-                  </ul>
-                ) : (
-                  <p className="mt-2 text-sm text-charcoal/65">No optional add-ons selected.</p>
-                )}
+              )}
+
+              {/* Itemised price breakdown (visible on mobile, tablet & desktop) */}
+              <div className="rounded-3xl border border-forest/15 bg-sage/60 p-5">
+                <p className="text-xs font-bold uppercase tracking-wider text-forest/70">Price breakdown</p>
+                <dl className="mt-3 space-y-2 text-sm">
+                  <div className="flex justify-between text-charcoal/85">
+                    <dt>Bundle base price ({bundle.name})</dt>
+                    <dd className="font-semibold tabular-nums text-forest">{formatPrice(bundle.pricePence)}</dd>
+                  </div>
+                  {upgradePence > 0 && (
+                    <div className="flex justify-between text-charcoal/85">
+                      <dt>Lamb supplement ({upgradeQty} × £1.99)</dt>
+                      <dd className="font-semibold tabular-nums text-forest">+{formatPrice(upgradePence)}</dd>
+                    </div>
+                  )}
+                  {addonPence > 0 && (
+                    <div className="flex justify-between text-charcoal/85">
+                      <dt>Optional extras</dt>
+                      <dd className="font-semibold tabular-nums text-forest">+{formatPrice(addonPence)}</dd>
+                    </div>
+                  )}
+                  {separatelyPence > liveTotalPence && (
+                    <div className="flex justify-between text-charcoal/65">
+                      <dt>If bought separately</dt>
+                      <dd className="tabular-nums line-through">{formatPrice(separatelyPence)}</dd>
+                    </div>
+                  )}
+                  <div className="flex items-baseline justify-between border-t border-forest/15 pt-2.5 text-forest">
+                    <dt className="font-bold">Final total</dt>
+                    <dd className="text-2xl font-bold tabular-nums">{formatPrice(liveTotalPence)}</dd>
+                  </div>
+                  {saving > 0 && (
+                    <div className="flex justify-between rounded-xl bg-forest px-3 py-2 text-xs font-bold text-gold">
+                      <dt>You save</dt>
+                      <dd className="tabular-nums">{formatPrice(saving)}</dd>
+                    </div>
+                  )}
+                </dl>
               </div>
 
               <div className="flex flex-wrap items-center gap-4">
@@ -714,19 +777,21 @@ export function BundleBuilder({ bundles, products, initialSlug, initialRange }: 
                   <Meter key={st.id} label={st.title.replace(/^Pick Your /i, "")} have={stepHave(st)} need={st.requiredQty} />
                 ))}
               </div>
-              <div className="mt-5 border-t border-cream/15 pt-4">
-                <p className="text-[0.68rem] font-bold uppercase tracking-wider text-gold/90">Included staples</p>
-                <ul className="mt-2 space-y-1 text-xs text-cream/85">
-                  {cfg.fixedItems.map((fx) => (
-                    <li key={fx.slug} className="flex justify-between gap-2">
-                      <span>
-                        {fx.qty}× {fx.name}
-                      </span>
-                      <span className="text-cream/60">Included</span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
+              {cfg.fixedItems.length > 0 && (
+                <div className="mt-5 border-t border-cream/15 pt-4">
+                  <p className="text-[0.68rem] font-bold uppercase tracking-wider text-gold/90">Included staples</p>
+                  <ul className="mt-2 space-y-1 text-xs text-cream/85">
+                    {cfg.fixedItems.map((fx) => (
+                      <li key={fx.slug} className="flex justify-between gap-2">
+                        <span>
+                          {fx.qty}× {fx.name}
+                        </span>
+                        <span className="text-cream/60">Included</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
             </>
           )}
 
@@ -754,10 +819,10 @@ export function BundleBuilder({ bundles, products, initialSlug, initialRange }: 
 
           {bundle && (
             <dl className="mt-5 space-y-1.5 border-t border-cream/15 pt-5 text-sm">
-              {baseOriginalPence > bundle.pricePence && (
+              {separatelyPence > liveTotalPence && (
                 <div className="flex justify-between text-cream/70">
                   <dt>If bought separately</dt>
-                  <dd className="tabular-nums line-through">{formatPrice(baseOriginalPence)}</dd>
+                  <dd className="tabular-nums line-through">{formatPrice(separatelyPence)}</dd>
                 </div>
               )}
               <div className="flex justify-between text-cream/85">
@@ -766,13 +831,13 @@ export function BundleBuilder({ bundles, products, initialSlug, initialRange }: 
               </div>
               {isConfigured && upgradePence > 0 && (
                 <div className="flex justify-between text-gold">
-                  <dt>Premium upgrades</dt>
+                  <dt>Lamb supplement ({upgradeQty}×)</dt>
                   <dd className="tabular-nums">+{formatPrice(upgradePence)}</dd>
                 </div>
               )}
               {isConfigured && addonPence > 0 && (
                 <div className="flex justify-between text-gold">
-                  <dt>Add-ons</dt>
+                  <dt>Optional extras</dt>
                   <dd className="tabular-nums">+{formatPrice(addonPence)}</dd>
                 </div>
               )}
@@ -812,6 +877,7 @@ export function BundleBuilder({ bundles, products, initialSlug, initialRange }: 
           <div className="min-w-0 flex-1">
             <p className="truncate text-sm font-semibold">
               {bundle ? `${bundle.name} · ${formatPrice(liveTotalPence)}` : "Choose a bundle"}
+              {isConfigured && upgradePence > 0 && <span className="ml-1.5 text-xs font-normal text-gold">(+{formatPrice(upgradePence)} Lamb)</span>}
               {saving > 0 && <span className="ml-2 text-gold">Save {formatPrice(saving)}</span>}
             </p>
             <p className="truncate text-xs text-cream/75" aria-live="polite">

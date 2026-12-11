@@ -539,6 +539,9 @@
   body[data-bottom-nav] .toast-stack {
     bottom: calc(2rem + var(--bottom-nav-h));
   }
+  body[data-bottom-nav][data-product-sticky-bar] .toast-stack {
+    bottom: calc(6rem + var(--bottom-nav-h));
+  }
 }
 
 @media (max-width: 767.98px) {

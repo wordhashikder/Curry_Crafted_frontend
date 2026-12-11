@@ -33,7 +33,7 @@ type Store = {
   quoteError: string | null;
   addProduct: (product: ProductDTO, opts?: { variantId?: string; qty?: number; openDrawer?: boolean; fulfilment?: Fulfilment }) => AddResult;
   addBundle: (bundle: BundleDTO, selections: BundleSelection[], addons?: BundleAddonSelection[]) => AddResult;
-  addProducts: (products: ProductDTO[], opts?: { fulfilment?: Fulfilment }) => AddResult;
+  addProducts: (products: ProductDTO[], opts?: { fulfilment?: Fulfilment; openDrawer?: boolean }) => AddResult;
   addLines: (lines: CartLine[]) => void;
   setQty: (key: string, qty: number) => void;
   removeLine: (key: string) => void;
@@ -58,12 +58,13 @@ export function useStore(): Store {
   return ctx;
 }
 
-function mergeLines(prev: CartLine[], incoming: CartLine[]): CartLine[] {
+function mergeLines(prev: CartLine[], incoming: CartLine[], maxByKey?: Record<string, number>): CartLine[] {
   const next = [...prev];
   for (const line of incoming) {
     const index = next.findIndex((l) => l.key === line.key);
-    if (index >= 0) next[index] = { ...next[index], qty: Math.min(12, next[index].qty + line.qty) } as CartLine;
-    else next.push(line);
+    const cap = maxByKey?.[line.key] ?? 12;
+    if (index >= 0) next[index] = { ...next[index], qty: Math.min(cap, next[index].qty + line.qty) } as CartLine;
+    else next.push({ ...line, qty: Math.min(cap, line.qty) } as CartLine);
   }
   return next;
 }
@@ -182,11 +183,11 @@ export function StoreProvider({ children, initialUser, initialPostcode }: { chil
   const closePostcodePrompt = useCallback(() => setPostcodePrompt({ open: false }), []);
 
   const commit = useCallback(
-    (incoming: CartLine[], message: string, openDrawer = false, mode: Fulfilment = "delivery") => {
+    (incoming: CartLine[], message: string, openDrawer = false, mode: Fulfilment = "delivery", maxByKey?: Record<string, number>) => {
       // Switching method with items already in the basket keeps the items and tells the customer.
       const switched = mode !== fulfilment && lines.length > 0;
       setFulfilment(mode);
-      setLines((prev) => mergeLines(prev, incoming));
+      setLines((prev) => mergeLines(prev, incoming, maxByKey));
       setBumpKey((k) => k + 1);
       if (openDrawer && !switched) setDrawerOpen(true);
       else toast(switched ? `${message}. Your basket is now set to ${mode === "collection" ? "Click & Collect" : "delivery"}.` : message, "success", { label: "View basket", onClick: () => setDrawerOpen(true) });
@@ -239,7 +240,8 @@ export function StoreProvider({ children, initialUser, initialPostcode }: { chil
               : "chilled"
           : product.range;
       const line: CartLine = { key: `p:${product.id}:${variant.id}`, type: "product", productId: product.id, variantId: variant.id, qty, ...(product.range === "both" ? { range: effectiveRange } : {}) };
-      return gate(effectiveRange, product.name, () => commit([line], `${product.name} added to your basket`, opts.openDrawer, mode), mode);
+      const maxByKey = { [line.key]: Math.max(1, product.maxPerOrder) };
+      return gate(effectiveRange, product.name, () => commit([line], `${product.name} added to your basket`, opts.openDrawer, mode, maxByKey), mode);
     },
     [commit, frozenOn, gate, postcode, toast],
   );
@@ -265,7 +267,6 @@ export function StoreProvider({ children, initialUser, initialPostcode }: { chil
       const items = products.filter((p) => p.available);
       const mode = opts.fulfilment ?? "delivery";
       if (!items.length) return "blocked";
-      const incoming: CartLine[] = items.map((p) => ({ key: `p:${p.id}:${p.variants[0].id}`, type: "product", productId: p.id, variantId: p.variants[0].id, qty: 1 }));
       const range: "chilled" | "frozen" = items.some((p) => p.range === "chilled")
         ? "chilled"
         : items.every((p) => p.range === "frozen")
@@ -275,7 +276,13 @@ export function StoreProvider({ children, initialUser, initialPostcode }: { chil
             : postcode && !postcode.chilled && postcode.frozen
               ? "frozen"
               : "chilled";
-      return gate(range, "these dishes", () => commit(incoming, `${items.length} item${items.length === 1 ? "" : "s"} added to your basket`, true, mode), mode);
+      const maxByKey: Record<string, number> = {};
+      const incoming: CartLine[] = items.map((p) => {
+        const key = `p:${p.id}:${p.variants[0].id}`;
+        maxByKey[key] = Math.max(1, p.maxPerOrder);
+        return { key, type: "product", productId: p.id, variantId: p.variants[0].id, qty: 1, ...(p.range === "both" ? { range } : {}) };
+      });
+      return gate(range, "these dishes", () => commit(incoming, `${items.length} item${items.length === 1 ? "" : "s"} added to your basket`, opts.openDrawer ?? false, mode, maxByKey), mode);
     },
     [commit, frozenOn, gate, postcode],
   );

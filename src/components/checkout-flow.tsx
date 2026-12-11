@@ -44,7 +44,7 @@ export function CheckoutFlow({ stripeEnabled, guestCheckout, savedAddresses, pay
   pickup: PickupPoint;
   stripeEnabled: boolean; guestCheckout: boolean; savedAddresses: AddressDTO[]; paymentCancelled: boolean }) {
   const router = useRouter();
-  const { hydrated, user, lines, quote, setQuote, quoteLoading, checkPostcode, postcode, removeLine, promoCode, redeemPoints, clearCart, toast, fulfilment } = useStore();
+  const { hydrated, user, lines, quote, setQuote, quoteLoading, checkPostcode, postcode, removeLine, promoCode, redeemPoints, clearCart, toast, fulfilment, setFulfilment } = useStore();
   const frozenOn = useFrozenRange();
   const [schedule, reloadSchedule] = useSchedule();
   const collecting = fulfilment === "collection";
@@ -120,6 +120,22 @@ export function CheckoutFlow({ stripeEnabled, guestCheckout, savedAddresses, pay
     setStepError(null);
     setErrors({});
     setStep(next);
+  };
+
+  /** Switch between Delivery and Click & Collect mid-checkout without losing any basket items or customer details. */
+  const switchFulfilment = (next: "delivery" | "collection") => {
+    if (next === fulfilment || step >= 4 || busy) return;
+    setFulfilment(next);
+    setChoice({ date: null, slotId: null });
+    setStepError(null);
+    setErrors({});
+    if (step >= 2) setStep(1);
+    toast(
+      next === "collection"
+        ? "Switched to Click & Collect. Your basket items have been kept."
+        : "Switched to Delivery. Your basket items have been kept.",
+      "info",
+    );
   };
 
   if (!hydrated) {
@@ -362,6 +378,33 @@ export function CheckoutFlow({ stripeEnabled, guestCheckout, savedAddresses, pay
 
       <div className="grid gap-8 lg:grid-cols-[1fr_24rem] lg:gap-12">
         <div className="space-y-5">
+          {step < 4 && (
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-forest/10 bg-white px-4 py-3 shadow-[var(--shadow-card)]">
+              <p className="text-xs font-semibold uppercase tracking-wider text-forest/70">Fulfilment method</p>
+              <div role="group" aria-label="Choose Delivery or Click & Collect" className="grid w-full grid-cols-2 gap-1 rounded-btn bg-forest/5 p-1 sm:w-auto sm:min-w-[19rem]">
+                {(
+                  [
+                    { id: "delivery", label: "Delivery", icon: "truck" },
+                    { id: "collection", label: "Click & Collect", icon: "bag" },
+                  ] as const
+                ).map((opt) => (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    aria-pressed={fulfilment === opt.id}
+                    disabled={busy}
+                    onClick={() => switchFulfilment(opt.id)}
+                    className={cx(
+                      "flex h-10 items-center justify-center gap-2 rounded-md px-3 text-sm font-semibold transition-colors",
+                      fulfilment === opt.id ? "bg-forest text-cream" : "text-forest hover:bg-forest/10",
+                    )}
+                  >
+                    <Icon name={opt.icon} className="h-4 w-4" /> {opt.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
           {cancelled && step < 4 && (
             <Notice tone="error" title="Payment was cancelled">
               You haven&apos;t been charged and your basket has been kept. Review your order below and try again when you&apos;re ready.
@@ -400,7 +443,7 @@ export function CheckoutFlow({ stripeEnabled, guestCheckout, savedAddresses, pay
                 </Field>
                 <div className="sm:col-span-2">
                   <button type="submit" disabled={Boolean(blocked)} className={btn("primary", "lg", "w-full sm:w-auto")}>
-                    Continue to address <Icon name="arrow-right" className="h-4 w-4" />
+                    {collecting ? "Continue to pick-up details" : "Continue to address"} <Icon name="arrow-right" className="h-4 w-4" />
                   </button>
                 </div>
               </form>
@@ -889,7 +932,12 @@ export function CheckoutFlow({ stripeEnabled, guestCheckout, savedAddresses, pay
             </>
           )}
           <p className="mt-5 flex items-center gap-2 text-xs text-charcoal/65">
-            <Icon name="lock" className="h-4 w-4 text-forest" /> {collecting ? "No delivery charge with Click & Collect." : "Delivery charges are shown before you pay."}
+            <Icon name="lock" className="h-4 w-4 text-forest" />{" "}
+            {collecting
+              ? "No delivery charge or minimum order with Click & Collect."
+              : quote?.chilled && quote.chilled.remainingToFreePence !== null && quote.chilled.remainingToFreePence > 0
+                ? `Add ${formatPrice(quote.chilled.remainingToFreePence)} more for free delivery.`
+                : "Delivery charges are shown before you pay."}
           </p>
         </aside>
       </div>

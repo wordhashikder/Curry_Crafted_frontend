@@ -32,9 +32,17 @@ export function AddButton({
   /** Click & Collect context: no postcode rules apply, and the item goes into a collection basket. */
   collect?: boolean;
 }) {
-  const { addProduct, postcode } = useStore();
+  const { addProduct, postcode, lines, hydrated } = useStore();
   const frozenOn = useFrozenRange();
   const [added, setAdded] = useState(false);
+
+  const inBasketQty = hydrated
+    ? lines.reduce((sum, l) => {
+        if (l.type !== "product" || l.productId !== product.id) return sum;
+        if (variantId && l.variantId !== variantId) return sum;
+        return sum + l.qty;
+      }, 0)
+    : 0;
 
   useEffect(() => {
     if (!added) return;
@@ -68,7 +76,7 @@ export function AddButton({
         const result = addProduct(product, { variantId, qty, openDrawer, fulfilment: collect ? "collection" : "delivery" });
         if (result === "added") setAdded(true);
       }}
-      aria-label={`${label}: ${product.name}`}
+      aria-label={`${label}: ${product.name}${inBasketQty > 0 ? ` (${inBasketQty} in basket)` : ""}`}
       className={btn(added ? "gold" : variant, size, cx("min-w-[7.5rem]", className))}
     >
       {added ? (
@@ -76,12 +84,17 @@ export function AddButton({
           <span className="pop inline-flex">
             <Icon name="check" className="h-4 w-4" />
           </span>
-          Added
+          {inBasketQty > 0 ? `Added (${inBasketQty})` : "Added"}
         </>
       ) : (
         <>
           <Icon name="plus" className="h-4 w-4" />
           {label}
+          {inBasketQty > 0 && (
+            <span className="ml-0.5 inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-gold px-1.5 text-[0.7rem] font-bold tabular-nums text-forest" aria-hidden="true">
+              {inBasketQty}
+            </span>
+          )}
         </>
       )}
     </button>
@@ -124,7 +137,7 @@ export function ProductCard({ product, index = 0, priority = false, collect = fa
         <div className="mt-3 flex flex-col gap-2.5 sm:mt-5 sm:flex-row sm:items-end sm:justify-between sm:gap-3">
           <div>
             <Price pence={product.pricePence} from={multi} className="text-lg" />
-            <p className="text-xs text-charcoal/60">{product.variants[0]?.label}</p>
+            {product.variants[0]?.label && <p className="text-xs text-charcoal/60">{product.variants[0].label}</p>}
           </div>
           <AddButton product={product} collect={collect} className="max-sm:w-full max-sm:min-w-0" />
         </div>

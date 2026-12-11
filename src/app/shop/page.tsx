@@ -40,7 +40,7 @@ export default async function ShopPage({ searchParams }: { searchParams: Promise
       </PageHero>
       <section className="container-x py-10 md:py-14">
         <h2 className="sr-only">{category !== "all" ? `${categoryLabel(category)} dishes` : "All products"}</h2>
-        <Catalogue key={`${category}-${range}-${sp.q ?? ""}`} products={products} initialCategory={category} initialQuery={sp.q ?? ""} initialRange={range} />
+        <Catalogue products={products} initialCategory={category} initialQuery={sp.q ?? ""} initialRange={range} />
       </section>
     </>
   );

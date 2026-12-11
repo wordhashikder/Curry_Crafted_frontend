@@ -2,9 +2,9 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { groupMenuForPrint } from "@/components/printable-menu";
-import type { ProductDTO } from "@/lib/types";
+import { groupByMenuCategory, MAIN_CATEGORIES, MENU_FILTERS, type ProductDTO } from "@/lib/types";
 
-describe("PrintableMenu grouping", () => {
+describe("PrintableMenu grouping & category coverage", () => {
   it("includes every active menu item across all categories with zero duplicates or omissions", () => {
     const seedPath = resolve(process.cwd(), "../backend/app/seed/data/seed.json");
     const seed = JSON.parse(readFileSync(seedPath, "utf-8")) as {
@@ -20,9 +20,6 @@ describe("PrintableMenu grouping", () => {
         variants: { id: string; label: string; pricePence: number }[];
         dietary: string[];
         spiceLevel: number;
-        ingredients: string;
-        allergens: string[];
-        mayContain: string[];
         storage: string;
         preparation: string[];
         servings: string;
@@ -47,15 +44,10 @@ describe("PrintableMenu grouping", () => {
         image: p.image,
         gallery: p.gallery,
         pricePence: p.variants[0]?.pricePence ?? 0,
-        packSize: p.variants[0]?.label ?? "Pack · 500g",
+        packSize: p.variants[0]?.label ?? "",
         variants: p.variants,
         dietary: p.dietary,
         spiceLevel: p.spiceLevel,
-        ingredients: p.ingredients,
-        allergens: p.allergens,
-        mayContain: p.mayContain,
-        allergenNotes: "",
-        nutrition: null,
         storage: p.storage,
         preparation: p.preparation,
         servings: p.servings,
@@ -87,8 +79,48 @@ describe("PrintableMenu grouping", () => {
       "Desserts",
       "Drinks",
     ]);
-    // Verify Saag Bhajee Fritters is grouped under Starters and every item has a valid price & 500g pack size
+    // Verify Saag Bhajee Fritters is grouped under Starters
     expect(sections.find((s) => s.id === "starters")?.items.some((p) => p.name === "Saag Bhajee Fritters")).toBe(true);
-    expect(flattened.every((p) => p.pricePence > 0 && p.packSize === "Pack · 500g")).toBe(true);
+    // Every individual curry has Pack · 500g; matched drinks have ml volumes; Poppadoms is Pack of 4
+    expect(activeProducts.filter((p) => MAIN_CATEGORIES.includes(p.category)).every((p) => p.packSize === "Pack · 500g")).toBe(true);
+    expect(activeProducts.find((p) => p.slug === "popadoms")?.packSize).toBe("Pack of 4");
+    expect(activeProducts.find((p) => p.slug === "cola-barr")?.packSize).toBe("Can · 330ml");
+    // Every active product appears in exactly one storefront category filter tab (0 orphaned, 0 duplicated)
+    expect(MENU_FILTERS.map((f) => f.label)).toEqual([
+      "Chicken",
+      "Lamb",
+      "Vegetarian",
+      "Starters",
+      "Rice & Naan",
+      "Sides",
+      "Desserts",
+      "Drinks",
+    ]);
+
+    const grouped = groupByMenuCategory(activeProducts);
+    expect(grouped.map((g) => [g.id, g.items.length])).toEqual([
+      ["chicken", 20],
+      ["lamb", 7],
+      ["vegetarian", 9],
+      ["starters", 4],
+      ["rice-naan", 9],
+      ["sides", 3],
+      ["desserts", 7],
+      ["drinks", 8],
+    ]);
+    expect(grouped.flatMap((g) => g.items).length).toBe(67);
+    expect(new Set(grouped.flatMap((g) => g.items.map((p) => p.id))).size).toBe(67);
+
+    // Sides must contain the exact 3 authorised items
+    const sidesNames = grouped
+      .find((g) => g.id === "sides")
+      ?.items.map((p) => p.name)
+      .sort();
+    expect(sidesNames).toEqual(["Mint Sauce", "Poppadoms", "Sweet Chilli Sauce"]);
+
+    for (const p of activeProducts) {
+      const matched = MENU_FILTERS.filter((f) => f.match?.(p));
+      expect(matched.length).toBe(1);
+    }
   });
 });

@@ -1,15 +1,14 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Fragment } from "react";
 import { SectionHeading } from "@/components/blocks";
 import { JsonLd } from "@/components/json-ld";
 import { ProductCard } from "@/components/product-card";
 import { BoughtTogether, Gallery, PurchasePanel } from "@/components/product-detail";
-import { Breadcrumbs, DietaryTags, Icon, RangeBadge, SampleNote, SpiceLevel } from "@/components/ui";
+import { Breadcrumbs, DietaryTags, Icon, RangeBadge, SpiceLevel } from "@/components/ui";
 import { getProductBySlug, getProducts } from "@/lib/catalog";
 import { SITE_URL } from "@/lib/site";
-import { ALLERGENS, DESSERT_CATEGORY, DRINK_CATEGORY, MAIN_CATEGORIES, categoryLabel, rangeLabel } from "@/lib/types";
+import { DESSERT_CATEGORY, DRINK_CATEGORY, MAIN_CATEGORIES, categoryLabel, rangeLabel } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 
@@ -19,14 +18,6 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params;
   const product = await getProductBySlug(slug);
   return product ? { title: `${product.name} (${rangeLabel(product.range)})`, description: product.shortDescription } : { title: "Dish not found" };
-}
-
-function Ingredients({ text }: { text: string }) {
-  return (
-    <p className="text-sm leading-relaxed text-charcoal/85">
-      {text.split("**").map((part, i) => (i % 2 === 1 ? <strong key={i} className="font-bold text-forest">{part}</strong> : <Fragment key={i}>{part}</Fragment>))}
-    </p>
-  );
 }
 
 function Panel({ title, icon, open = false, children }: { title: string; icon: string; open?: boolean; children: React.ReactNode }) {
@@ -68,17 +59,7 @@ export default async function ProductPage({ params, searchParams }: Props) {
   const pickedRelated = picked(product.related ?? []);
   const related = [...pickedRelated, ...autoRelated.filter((p) => !pickedRelated.some((r) => r.id === p.id))].slice(0, 4);
   const chilled = product.range !== "frozen";
-  const nutritionRows = product.nutrition
-    ? [
-        ["Energy", `${product.nutrition.energyKcal} kcal`],
-        ["Fat", `${product.nutrition.fat} g`],
-        ["of which saturates", `${product.nutrition.saturates} g`],
-        ["Carbohydrate", `${product.nutrition.carbs} g`],
-        ["of which sugars", `${product.nutrition.sugars} g`],
-        ["Protein", `${product.nutrition.protein} g`],
-        ["Salt", `${product.nutrition.salt} g`],
-      ]
-    : null;
+  const packSize = product.packSize || product.variants[0]?.label || "";
 
   const productLd = {
     "@context": "https://schema.org",
@@ -131,9 +112,9 @@ export default async function ProductPage({ params, searchParams }: Props) {
           <div className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-3">
             {product.category !== DESSERT_CATEGORY && product.category !== DRINK_CATEGORY && <SpiceLevel level={product.spiceLevel} />}
             <DietaryTags dietary={product.dietary} />
-            {(product.packSize || product.variants[0]?.label) && (
+            {packSize && (
               <span className="flex items-center gap-1.5 text-xs font-semibold text-forest">
-                <Icon name="box" className="h-4 w-4" /> {product.packSize || product.variants[0]?.label}
+                <Icon name="box" className="h-4 w-4" /> {packSize}
               </span>
             )}
             {product.servings && (
@@ -143,36 +124,25 @@ export default async function ProductPage({ params, searchParams }: Props) {
             )}
           </div>
 
-          {/* Allergen information — Chilled Curry Company structure shown before purchase controls */}
+          {/* General allergen disclaimer (Chilled Curry Company structure — no per-product allergen claims) */}
           <div className="mt-6 rounded-2xl border border-forest/20 bg-white p-4">
             <p className="flex items-center gap-2 text-sm font-semibold text-forest">
               <Icon name="alert" className="h-4 w-4" /> Allergen information
             </p>
             <p className="mt-1.5 text-sm leading-relaxed text-charcoal/85">
-              Allergens are listed on every pack. Our kitchen handles all 14 major allergens, so we can&apos;t guarantee any dish is free from them. If you have a food allergy or intolerance, please{" "}
+              Allergens are listed on every pack. Our kitchen handles all 14 major UK allergens, so we can&apos;t guarantee any dish is free from them. If you have a food allergy or intolerance, please{" "}
               <Link href="/contact" className="font-semibold text-forest underline underline-offset-4">
                 contact us
               </Link>{" "}
               before ordering.
             </p>
-            <p className="mt-2 text-sm leading-relaxed text-charcoal/85">
-              {product.allergens.length ? (
-                <>
-                  Contains: <strong className="text-forest">{product.allergens.map((a) => ALLERGENS[a] ?? a).join(", ")}</strong>.
-                </>
-              ) : (
-                "No major allergens are listed as ingredients in this dish."
-              )}{" "}
-              {product.mayContain.length > 0 && <>May contain: {product.mayContain.map((a) => ALLERGENS[a] ?? a).join(", ")}. </>}
-              {product.allergenNotes && <>{product.allergenNotes} </>}
-            </p>
             <div className="mt-2.5 flex flex-wrap gap-x-5 gap-y-1 text-xs font-semibold text-forest">
-              <Link href="/food-information" className="underline underline-offset-4">
-                View full allergen guide
+              <Link href="/allergens" className="underline underline-offset-4">
+                View full allergen &amp; food safety guide
               </Link>
-              <a href="#food-information" className="underline underline-offset-4">
-                Full ingredients &amp; details
-              </a>
+              <Link href="/food-information" className="underline underline-offset-4">
+                Storage &amp; dietary guide
+              </Link>
             </div>
           </div>
 
@@ -181,60 +151,16 @@ export default async function ProductPage({ params, searchParams }: Props) {
           </div>
 
           <div id="food-information" className="mt-10 scroll-mt-28 border-t border-forest/15">
-            <Panel title="About this dish" icon="sparkle" open>
-              <p className="text-sm leading-relaxed text-charcoal/85">{product.description}</p>
-            </Panel>
-            <Panel title="Ingredients" icon="list" open>
-              <Ingredients text={product.ingredients} />
-              <p className="mt-2 text-xs text-charcoal/65">Allergens are shown in bold.</p>
-            </Panel>
-            <Panel title="Allergen information" icon="alert">
-              <dl className="space-y-2 text-sm text-charcoal/85">
-                <div>
-                  <dt className="font-semibold text-forest">Contains</dt>
-                  <dd>{product.allergens.length ? product.allergens.map((a) => ALLERGENS[a] ?? a).join(", ") : "None of the 14 major allergens as ingredients"}</dd>
-                </div>
-                <div>
-                  <dt className="font-semibold text-forest">May contain</dt>
-                  <dd>{product.mayContain.length ? product.mayContain.map((a) => ALLERGENS[a] ?? a).join(", ") : "No precautionary allergen statement"}</dd>
-                </div>
-                {product.allergenNotes && (
-                  <div>
-                    <dt className="font-semibold text-forest">Additional allergen notes</dt>
-                    <dd>{product.allergenNotes}</dd>
-                  </div>
-                )}
-              </dl>
-              <p className="mt-3 text-sm leading-relaxed text-charcoal/75">
-                All dishes are prepared in a kitchen that handles the 14 major allergens.{" "}
-                <Link href="/food-information" className="font-semibold text-forest underline underline-offset-4">
-                  See allergen information for every dish
-                </Link>
-                .
-              </p>
-            </Panel>
-            <Panel title="Nutritional information" icon="info">
-              {nutritionRows ? (
-                <table className="w-full text-sm">
-                  <caption className="mb-2 text-left text-xs text-charcoal/65">Typical values per 100g</caption>
-                  <tbody>
-                    {nutritionRows.map(([label, value]) => (
-                      <tr key={label} className="border-t border-forest/10">
-                        <th scope="row" className={label.startsWith("of which") ? "py-2 pl-4 text-left font-normal text-charcoal/75" : "py-2 text-left font-semibold text-forest"}>
-                          {label}
-                        </th>
-                        <td className="py-2 text-right tabular-nums text-charcoal/85">{value}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              ) : (
-                <p className="text-sm text-charcoal/75">Nutritional information has not been supplied for this product yet.</p>
-              )}
-            </Panel>
-            <Panel title={chilled ? "Chilled storage" : "Frozen storage"} icon={chilled ? "drop" : "snowflake"}>
-              <p className="text-sm leading-relaxed text-charcoal/85">{product.storage}</p>
-            </Panel>
+            {product.description && (
+              <Panel title="About this dish" icon="sparkle" open>
+                <p className="text-sm leading-relaxed text-charcoal/85">{product.description}</p>
+              </Panel>
+            )}
+            {product.storage && (
+              <Panel title={chilled ? "Chilled storage" : "Frozen storage"} icon={chilled ? "drop" : "snowflake"}>
+                <p className="text-sm leading-relaxed text-charcoal/85">{product.storage}</p>
+              </Panel>
+            )}
             {/* Drinks have no heating steps, so the panel is left out when there are none. */}
             {product.preparation.length > 0 && (
               <Panel title={chilled ? "Heating instructions" : "Preparation & cooking instructions"} icon="flame">
@@ -249,7 +175,6 @@ export default async function ProductPage({ params, searchParams }: Props) {
               </Panel>
             )}
           </div>
-          <SampleNote className="mt-6">Sample product and food information for this preview. Ingredients, allergens, nutrition and instructions must be replaced with verified Curry Crafted data before launch.</SampleNote>
         </div>
       </section>
 
@@ -265,7 +190,7 @@ export default async function ProductPage({ params, searchParams }: Props) {
       {related.length > 0 && (
         <section className="bg-cream-dark/60 py-16 md:py-20" aria-labelledby="related-heading">
           <div className="container-x">
-            <SectionHeading eyebrow={`More from the ${product.range} range`} title={<span id="related-heading">You Might Also Like</span>} />
+            <SectionHeading eyebrow={`More from the ${product.range === "frozen" ? "frozen" : "chilled"} range`} title={<span id="related-heading">You Might Also Like</span>} />
             <div className="mt-10 grid grid-cols-2 gap-3 sm:gap-5 lg:grid-cols-4">
               {related.map((p, i) => (
                 <ProductCard key={p.id} product={p} index={i} collect={collect} />

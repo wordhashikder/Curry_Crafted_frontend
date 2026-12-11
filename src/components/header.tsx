@@ -143,9 +143,9 @@ function SearchPanel({ onClose }: { onClose: () => void }) {
 export function Header() {
   const pathname = usePathname();
   const { count, setDrawerOpen, bumpKey, user, postcode, requestPostcode, hydrated } = useStore();
-  // The Frozen link only shows while the admin has the Frozen range switched on.
+  // During the chilled-only launch (Frozen switched off), hide both Frozen and the redundant Chilled link so Menu is the single primary browse link.
   const frozenOn = useFrozenRange();
-  const nav = frozenOn ? NAV : NAV.filter((item) => item.href !== "/frozen");
+  const nav = frozenOn ? NAV : NAV.filter((item) => item.href !== "/frozen" && item.href !== "/chilled");
   const [compact, setCompact] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
 

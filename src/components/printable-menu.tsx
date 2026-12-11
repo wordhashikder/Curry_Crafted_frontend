@@ -1,7 +1,6 @@
 "use client";
 
 import {
-  ALLERGENS,
   DESSERT_CATEGORY,
   DIETARY,
   DRINK_CATEGORY,
@@ -59,7 +58,7 @@ export function PrintableMenu({ products }: { products: ProductDTO[] }) {
           <div>
             <h1 className="display text-2xl font-bold tracking-tight text-[#0f2418]">Curry Crafted — Full Menu</h1>
             <p className="mt-0.5 text-xs text-[#3b4740]">
-              Small-batch chef-cooked Indian dishes · Standard 500g packs · {products.length} items
+              Small-batch chef-cooked Indian dishes · Individual curries in 500g packs · {products.length} items
             </p>
           </div>
         </div>
@@ -89,9 +88,12 @@ export function PrintableMenu({ products }: { products: ProductDTO[] }) {
                 const showSpice = p.category !== DESSERT_CATEGORY && p.category !== DRINK_CATEGORY;
                 const spiceLabel = SPICE_LABELS[p.spiceLevel] ?? "Mild";
                 const dietLabels = p.dietary.map((d) => DIETARY[d]?.label).filter((v): v is string => Boolean(v));
-                const contains = p.allergens.map((a) => ALLERGENS[a] ?? a);
-                const mayContain = p.mayContain.map((a) => ALLERGENS[a] ?? a);
-                const packSize = p.packSize || p.variants[0]?.label || "Pack · 500g";
+                const packSize = p.packSize || p.variants[0]?.label || "";
+                const metaParts = [
+                  packSize,
+                  showSpice ? `Spice: ${spiceLabel}` : "",
+                  dietLabels.length > 0 ? dietLabels.join(", ") : "",
+                ].filter(Boolean);
 
                 return (
                   <article key={p.id} className="break-inside-avoid border-b border-[#0f2418]/10 pb-2.5">
@@ -99,24 +101,13 @@ export function PrintableMenu({ products }: { products: ProductDTO[] }) {
                       <h3 className="text-[13px] font-bold leading-snug text-[#0f2418]">{p.name}</h3>
                       <span className="flex-none text-[13px] font-bold tabular-nums text-[#0f2418]">{formatPrice(p.pricePence)}</span>
                     </div>
-                    <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[10px] font-semibold text-[#4b5951]">
-                      <span>{packSize}</span>
-                      {showSpice && <span>· Spice: {spiceLabel}</span>}
-                      {dietLabels.length > 0 && <span>· {dietLabels.join(", ")}</span>}
-                      {!p.available && <span className="text-[#991b1b]">· Currently unavailable</span>}
-                    </div>
+                    {metaParts.length > 0 && (
+                      <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[10px] font-semibold text-[#4b5951]">
+                        <span>{metaParts.join(" · ")}</span>
+                        {!p.available && <span className="text-[#991b1b]">· Currently unavailable</span>}
+                      </div>
+                    )}
                     {p.shortDescription && <p className="mt-1 text-[11px] leading-snug text-[#2d3832]">{p.shortDescription}</p>}
-                    <p className="mt-1 text-[10px] leading-snug text-[#4b5951]">
-                      {contains.length > 0 ? (
-                        <>
-                          <strong className="text-[#0f2418]">Contains:</strong> {contains.join(", ")}.
-                        </>
-                      ) : (
-                        <span>No listed major allergens.</span>
-                      )}
-                      {mayContain.length > 0 && <> May contain: {mayContain.join(", ")}.</>}
-                      {p.allergenNotes ? ` ${p.allergenNotes}` : ""}
-                    </p>
                   </article>
                 );
               })}

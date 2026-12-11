@@ -240,10 +240,14 @@ export default async function HomePage() {
             <p className="mt-8 text-sm text-charcoal/70">
               {frozen ? (
                 <>
-                  Minimum order {formatPriceShort(delivery.chilled.minOrderPence)} chilled, {formatPriceShort(delivery.frozen.minOrderPence)} frozen.
+                  Minimum order {formatPriceShort(delivery.chilled.minOrderPence)} chilled ({formatPriceShort(delivery.chilled.chargePence)} delivery
+                  {delivery.chilled.freeOverPence !== null && `, free over ${formatPriceShort(delivery.chilled.freeOverPence)}`}), {formatPriceShort(delivery.frozen.minOrderPence)} frozen.
                 </>
               ) : (
-                <>Minimum order {formatPriceShort(delivery.chilled.minOrderPence)}.</>
+                <>
+                  Minimum order {formatPriceShort(delivery.chilled.minOrderPence)} · {formatPriceShort(delivery.chilled.chargePence)} delivery
+                  {delivery.chilled.freeOverPence !== null && `, free over ${formatPriceShort(delivery.chilled.freeOverPence)}`}.
+                </>
               )}{" "}
               <Link href="/delivery" className="font-semibold text-forest underline underline-offset-4">
                 Full delivery information

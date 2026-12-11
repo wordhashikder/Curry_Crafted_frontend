@@ -37,13 +37,30 @@ export function LineItem({ line, compact = false, onNavigate }: { line: QuoteLin
         </div>
 
         {line.contents && line.contents.length > 0 && (
-          <ul className="mt-2 text-xs leading-relaxed text-charcoal/70">
-            {line.contents.map((c) => (
-              <li key={c.productId}>
-                {c.qty} × {c.name}
-              </li>
-            ))}
-          </ul>
+          <div className="mt-2 space-y-1.5">
+            {line.type === "bundle" && ((line.upgradePence ?? 0) > 0 || (line.addonPence ?? 0) > 0) && line.basePricePence !== undefined && (
+              <p className="text-[0.72rem] font-medium text-forest/80">
+                Base {formatPrice(line.basePricePence)}
+                {(line.upgradePence ?? 0) > 0 && <> · Lamb +{formatPrice(line.upgradePence!)}</>}
+                {(line.addonPence ?? 0) > 0 && <> · Extras +{formatPrice(line.addonPence!)}</>}
+              </p>
+            )}
+            <ul className="space-y-0.5 text-xs leading-relaxed text-charcoal/75">
+              {line.contents.map((c) => (
+                <li key={`${c.productId}-${c.included ? "inc" : (c.addon ?? "sel")}-${c.surchargePence ?? 0}`} className="flex items-center justify-between gap-2">
+                  <span className="truncate">
+                    {c.qty} × {c.name}
+                    {c.addon && <span className="ml-1 text-[0.68rem] text-charcoal/55">({c.addon})</span>}
+                  </span>
+                  {c.surchargePence && c.surchargePence > 0 ? (
+                    <span className="flex-none font-semibold tabular-nums text-forest">+{formatPrice(c.surchargePence * c.qty)}</span>
+                  ) : c.included ? (
+                    <span className="flex-none text-[0.68rem] text-charcoal/50">Included</span>
+                  ) : null}
+                </li>
+              ))}
+            </ul>
+          </div>
         )}
 
         {line.issue && (

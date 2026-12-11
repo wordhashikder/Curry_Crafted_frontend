@@ -6,8 +6,8 @@ import { frozenRangeEnabled, getConfig } from "@/lib/config";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = {
-  title: "Food Information — Allergens, Ingredients & Nutrition",
-  description: "Allergen matrix, dietary information, full ingredients, nutritional values, and storage & preparation guidance for every Curry Crafted dish.",
+  title: "Food Information — Allergens, Dietary & Storage",
+  description: "General allergen guidance, dietary overview, and storage & reheating instructions for Curry Crafted dishes.",
 };
 
 export default async function FoodInformationPage() {
@@ -23,7 +23,7 @@ export default async function FoodInformationPage() {
             Know Exactly <em className="text-gold-metal">What You&apos;re Eating</em>
           </>
         }
-        intro="Explore our complete Allergen Matrix, dietary classifications, full dish ingredients, nutritional values per 100g, and storage & reheating guidance — synced directly from our kitchen records."
+        intro="Review our general 14-allergen food safety guidance, dietary menu overview, and chilled storage & reheating instructions. Full ingredients and allergens are printed in bold on every physical pack."
       />
 
       <FoodInformationPortal products={products} contactEmail={config.contact.email} frozenOn={frozenOn} />

@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { formatPrice, type ProductDTO } from "@/lib/types";
 import { QuantitySelector } from "./client-ui";
 import { AddButton } from "./product-card";
@@ -131,14 +131,37 @@ function CollectionBlock() {
 export function PurchasePanel({ product, collect = false }: { product: ProductDTO; collect?: boolean }) {
   const [variantId, setVariantId] = useState(product.variants[0]?.id ?? "");
   const [qty, setQty] = useState(1);
+  const [showSticky, setShowSticky] = useState(false);
+  const inlineCtaRef = useRef<HTMLDivElement | null>(null);
   const variant = product.variants.find((v) => v.id === variantId) ?? product.variants[0];
   const total = (variant?.pricePence ?? 0) * qty;
+
+  // Show the mobile sticky basket bar only after the inline Add to Basket controls scroll above the viewport.
+  useEffect(() => {
+    const el = inlineCtaRef.current;
+    if (!el || typeof IntersectionObserver === "undefined") return;
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        setShowSticky(!entry.isIntersecting && entry.boundingClientRect.top < 0);
+      },
+      { threshold: 0 },
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+
+  // Let globals.css lift .toast-stack above the sticky bar on both phones and tablets while visible.
+  useEffect(() => {
+    if (!showSticky) return;
+    document.body.setAttribute("data-product-sticky-bar", "");
+    return () => document.body.removeAttribute("data-product-sticky-bar");
+  }, [showSticky]);
 
   return (
     <div>
       <p className="flex items-baseline gap-3">
         <span className="text-3xl font-bold tabular-nums text-forest">{formatPrice(variant?.pricePence ?? 0)}</span>
-        <span className="text-sm text-charcoal/65">{variant?.label}</span>
+        {variant?.label && <span className="text-sm text-charcoal/65">{variant.label}</span>}
       </p>
 
       {product.variants.length > 1 && (
@@ -168,35 +191,61 @@ export function PurchasePanel({ product, collect = false }: { product: ProductDT
         </fieldset>
       )}
 
-      <div className="mt-6 flex flex-wrap items-center gap-4">
+      <div ref={inlineCtaRef} className="mt-6 flex flex-wrap items-center gap-4">
         <QuantitySelector value={qty} onChange={setQty} max={product.maxPerOrder} disabled={!product.available} />
-        <AddButton product={product} variantId={variantId} qty={qty} size="lg" label={`Add to Basket · ${formatPrice(total)}`} openDrawer className="flex-1" collect={collect} />
+        <AddButton product={product} variantId={variantId} qty={qty} size="lg" label={`Add to Basket · ${formatPrice(total)}`} openDrawer={false} className="flex-1" collect={collect} />
       </div>
       <p className="mt-3 text-xs text-charcoal/60">Maximum {product.maxPerOrder} per order.</p>
 
       <div className="mt-6">{collect ? <CollectionBlock /> : <DeliveryBlock product={product} />}</div>
 
-      {/* Sticky add-to-basket on small screens */}
-      <div className="above-bottom-nav fixed inset-x-0 bottom-0 z-30 border-t border-forest/10 bg-white/95 p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur lg:hidden">
-        <div className="flex items-center gap-3">
-          <div className="min-w-0 flex-1">
-            <p className="truncate text-sm font-semibold text-forest">{product.name}</p>
-            <p className="text-xs text-charcoal/65">
-              {qty} × {variant?.label}
-            </p>
+      {/* Sticky add-to-basket on mobile & tablet: shown only after the inline controls scroll out of view */}
+      {showSticky && (
+        <section
+          aria-label="Quick purchase bar"
+          className="above-bottom-nav fixed inset-x-0 bottom-0 z-30 border-t border-forest/15 bg-white/95 p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-[0_-8px_24px_-12px_rgba(15,36,24,0.25)] backdrop-blur lg:hidden"
+        >
+          <div className="mx-auto flex max-w-3xl items-center gap-2.5 sm:gap-3">
+            <div className="hidden min-w-0 flex-1 sm:block">
+              <p className="truncate text-sm font-semibold text-forest">{product.name}</p>
+              <p className="text-xs text-charcoal/65">{variant?.label ? `${qty} × ${variant.label}` : `Qty: ${qty}`}</p>
+            </div>
+            <QuantitySelector size="sm" value={qty} onChange={setQty} max={product.maxPerOrder} disabled={!product.available} label={`Quantity of ${product.name}`} />
+            <AddButton
+              product={product}
+              variantId={variantId}
+              qty={qty}
+              size="md"
+              label={`Add · ${formatPrice(total)}`}
+              openDrawer={false}
+              className="min-w-0 flex-1 sm:flex-none"
+              collect={collect}
+            />
           </div>
-          <AddButton product={product} variantId={variantId} qty={qty} size="md" label={`Add · ${formatPrice(total)}`} openDrawer collect={collect} />
-        </div>
-      </div>
+        </section>
+      )}
     </div>
   );
 }
 
 export function BoughtTogether({ product, companions, collect = false }: { product: ProductDTO; companions: ProductDTO[]; collect?: boolean }) {
-  const { addProducts, postcode } = useStore();
+  const { addProducts, postcode, lines, hydrated } = useStore();
   const frozenOn = useFrozenRange();
   const all = [product, ...companions];
   const [selected, setSelected] = useState<number[]>(all.filter((p) => p.available).map((p) => p.id));
+  const [bundleAdded, setBundleAdded] = useState(false);
+
+  useEffect(() => {
+    if (!bundleAdded) return;
+    const t = window.setTimeout(() => setBundleAdded(false), 1600);
+    return () => window.clearTimeout(t);
+  }, [bundleAdded]);
+
+  const inBasketQty = (productId: number) =>
+    hydrated
+      ? lines.reduce((sum, l) => (l.type === "product" && l.productId === productId ? sum + l.qty : sum), 0)
+      : 0;
+
   const chosen = all.filter((p) => selected.includes(p.id) && p.available);
   const total = chosen.reduce((s, p) => s + p.pricePence, 0);
   const undeliverable =
@@ -210,6 +259,9 @@ export function BoughtTogether({ product, companions, collect = false }: { produ
         <ul className="grid gap-4 sm:grid-cols-3">
           {all.map((p, i) => {
             const on = selected.includes(p.id) && p.available;
+            const qtyInCart = inBasketQty(p.id);
+            const href = `/products/${p.slug}${collect ? "?collect=1" : ""}`;
+            const checkboxId = `fbt-check-${p.id}`;
             return (
               <li key={p.id} className="relative">
                 {i > 0 && (
@@ -217,30 +269,72 @@ export function BoughtTogether({ product, companions, collect = false }: { produ
                     <Icon name="plus" className="h-4 w-4" />
                   </span>
                 )}
-                <label className={cx("flex cursor-pointer gap-4 rounded-2xl border p-3 transition-all duration-300 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-gold sm:flex-col", on ? "border-forest/30 bg-sage" : "border-forest/10 bg-white opacity-70", !p.available && "cursor-not-allowed")}>
-                  <span className="relative block h-24 w-24 flex-none overflow-hidden rounded-xl bg-forest sm:aspect-[4/3] sm:h-auto sm:w-full">
-                    <Image src={p.image} alt="" fill sizes="(min-width: 640px) 220px, 96px" className={cx("object-cover", !p.available && "grayscale")} />
-                  </span>
-                  <span className="flex flex-1 flex-col">
-                    <span className="flex items-start gap-2.5">
+                <div
+                  className={cx(
+                    "flex h-full gap-4 rounded-2xl border p-3 transition-all duration-300 sm:flex-col",
+                    on ? "border-forest/30 bg-sage" : "border-forest/10 bg-white opacity-80",
+                    !p.available && "opacity-60",
+                  )}
+                >
+                  {i === 0 ? (
+                    <span className="relative block h-24 w-24 flex-none overflow-hidden rounded-xl bg-forest sm:aspect-[4/3] sm:h-auto sm:w-full">
+                      <Image src={p.image} alt="" fill sizes="(min-width: 640px) 220px, 96px" className={cx("object-cover", !p.available && "grayscale")} />
+                    </span>
+                  ) : (
+                    <Link href={href} className="group/img relative block h-24 w-24 flex-none overflow-hidden rounded-xl bg-forest sm:aspect-[4/3] sm:h-auto sm:w-full">
+                      <Image src={p.image} alt={p.name} fill sizes="(min-width: 640px) 220px, 96px" className={cx("object-cover transition-transform duration-500 group-hover/img:scale-105", !p.available && "grayscale")} />
+                    </Link>
+                  )}
+
+                  <div className="flex min-w-0 flex-1 flex-col">
+                    <div className="flex items-start gap-2.5">
                       <input
+                        id={checkboxId}
                         type="checkbox"
                         checked={on}
                         disabled={!p.available}
                         onChange={() => setSelected((s) => (s.includes(p.id) ? s.filter((x) => x !== p.id) : [...s, p.id]))}
-                        className="mt-0.5 h-5 w-5 flex-none accent-[#0F2418]"
+                        aria-label={`Include ${p.name} in selection`}
+                        className="mt-0.5 h-5 w-5 flex-none cursor-pointer accent-[#0F2418] disabled:cursor-not-allowed"
                       />
-                      <span className="text-sm font-semibold leading-snug text-forest">
-                        {i === 0 && <span className="block text-[0.65rem] font-bold uppercase tracking-wider text-charcoal/55">This dish</span>}
-                        {p.name}
-                      </span>
-                    </span>
-                    <span className="mt-2 flex items-center justify-between pl-7 text-sm">
+                      <div className="min-w-0 flex-1 text-sm font-semibold leading-snug text-forest">
+                        {i === 0 ? (
+                          <label htmlFor={checkboxId} className="block cursor-pointer">
+                            <span className="block text-[0.65rem] font-bold uppercase tracking-wider text-charcoal/55">This dish</span>
+                            {p.name}
+                          </label>
+                        ) : (
+                          <Link href={href} className="block underline-offset-4 hover:underline">
+                            {p.name}
+                          </Link>
+                        )}
+                      </div>
+                    </div>
+
+                    <div className="mt-2 flex flex-wrap items-center justify-between gap-2 pl-7 text-sm">
                       <span className="font-bold tabular-nums text-forest">{formatPrice(p.pricePence)}</span>
+                      {qtyInCart > 0 && (
+                        <span className="inline-flex items-center rounded-chip bg-forest/10 px-2 py-0.5 text-[0.68rem] font-semibold text-forest">
+                          In basket ({qtyInCart})
+                        </span>
+                      )}
                       {!p.available && <span className="text-xs text-charcoal/60">Unavailable</span>}
-                    </span>
-                  </span>
-                </label>
+                    </div>
+
+                    {i > 0 && p.available && (
+                      <div className="mt-auto pt-3 pl-7">
+                        <AddButton
+                          product={p}
+                          size="sm"
+                          label="Add"
+                          openDrawer={false}
+                          className="min-w-0 px-3 py-1.5 text-xs"
+                          collect={collect}
+                        />
+                      </div>
+                    )}
+                  </div>
+                </div>
               </li>
             );
           })}
@@ -253,8 +347,27 @@ export function BoughtTogether({ product, companions, collect = false }: { produ
           <p className="mt-1 text-3xl font-bold tabular-nums" aria-live="polite">
             {formatPrice(total)}
           </p>
-          <button type="button" disabled={chosen.length === 0 || Boolean(undeliverable)} onClick={() => addProducts(chosen, { fulfilment: collect ? "collection" : "delivery" })} className={btn("gold", "md", "mt-5 w-full")}>
-            {undeliverable ? `Not available in ${postcode.outward}` : "Add selected to basket"}
+          <button
+            type="button"
+            disabled={chosen.length === 0 || Boolean(undeliverable)}
+            onClick={() => {
+              const result = addProducts(chosen, { fulfilment: collect ? "collection" : "delivery", openDrawer: false });
+              if (result === "added") setBundleAdded(true);
+            }}
+            className={btn("gold", "md", "mt-5 w-full")}
+          >
+            {undeliverable ? (
+              `Not available in ${postcode.outward}`
+            ) : bundleAdded ? (
+              <>
+                <span className="pop inline-flex">
+                  <Icon name="check" className="h-4 w-4" />
+                </span>
+                Added to basket
+              </>
+            ) : (
+              "Add selected to basket"
+            )}
           </button>
         </div>
       </div>

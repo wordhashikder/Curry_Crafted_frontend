@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { formatPrice } from "@/lib/types";
 import { Modal } from "./client-ui";
 import { useFrozenRange } from "./site-settings";
@@ -210,6 +210,19 @@ export function PostcodeModal() {
   const frozenOn = useFrozenRange();
   const [declined, setDeclined] = useState<string | null>(null);
   const pending = postcodePrompt.pending;
+  const savedScrollY = useRef<number | null>(null);
+
+  useEffect(() => {
+    if (postcodePrompt.open) {
+      savedScrollY.current = window.scrollY;
+    } else if (savedScrollY.current !== null) {
+      const targetY = savedScrollY.current;
+      savedScrollY.current = null;
+      window.requestAnimationFrame(() => {
+        window.scrollTo({ top: targetY, behavior: "instant" });
+      });
+    }
+  }, [postcodePrompt.open]);
 
   const close = () => {
     setDeclined(null);

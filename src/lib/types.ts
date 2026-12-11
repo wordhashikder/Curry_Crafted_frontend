@@ -34,18 +34,39 @@ export const RICE_NAAN_PATTERN = /rice|naan/i;
 type MenuDish = { category: string; name: string };
 
 /**
- * Menu page category chips: the same eight groups as the home page "Enjoy your favorite dishes" circles.
- * A filter without a `match` shows "Soon", as on the home page.
+ * Menu page category chips: the exact 8 customer-facing categories in required order.
+ * Centralised single source of truth shared across Shop/Menu, Homepage, and Print PDF.
  */
-export const MENU_FILTERS: { id: string; label: string; match?: (p: MenuDish) => boolean }[] = [
+export const MENU_FILTERS: { id: string; label: string; match: (p: MenuDish) => boolean }[] = [
   { id: "chicken", label: "Chicken", match: (p) => p.category === "chicken" },
   { id: "lamb", label: "Lamb", match: (p) => p.category === "lamb" },
   { id: "vegetarian", label: "Vegetarian", match: (p) => p.category === "vegetarian" },
   { id: "starters", label: "Starters", match: (p) => p.category === "sides" && STARTER_PATTERN.test(p.name) },
   { id: "rice-naan", label: "Rice & Naan", match: (p) => p.category === "sides" && RICE_NAAN_PATTERN.test(p.name) },
+  {
+    id: "sides",
+    label: "Sides",
+    match: (p) => p.category === "accompaniments" || (p.category === "sides" && !STARTER_PATTERN.test(p.name) && !RICE_NAAN_PATTERN.test(p.name)),
+  },
   { id: DESSERT_CATEGORY, label: "Desserts", match: (p) => p.category === DESSERT_CATEGORY },
   { id: DRINK_CATEGORY, label: "Drinks", match: (p) => p.category === DRINK_CATEGORY },
 ];
+
+/** Group products into the 8 ordered customer-facing menu sections without duplicating or dropping any item. */
+export function groupByMenuCategory<T extends MenuDish & { id: number }>(products: T[]): { id: string; label: string; items: T[] }[] {
+  const used = new Set<number>();
+  const sections: { id: string; label: string; items: T[] }[] = [];
+  for (const cat of MENU_FILTERS) {
+    const items = products.filter((p) => !used.has(p.id) && cat.match(p));
+    if (items.length > 0) {
+      for (const it of items) used.add(it.id);
+      sections.push({ id: cat.id, label: cat.label, items });
+    }
+  }
+  const rest = products.filter((p) => !used.has(p.id));
+  if (rest.length > 0) sections.push({ id: "other", label: "More Dishes", items: rest });
+  return sections;
+}
 
 /** The two Menu page dietary filters. */
 export const DIET_FILTERS = [
@@ -119,12 +140,7 @@ export type ProductDTO = {
   variants: Variant[];
   dietary: string[];
   spiceLevel: number;
-  ingredients: string;
-  allergens: string[];
-  mayContain: string[];
-  allergenNotes?: string;
   packSize?: string;
-  nutrition: Nutrition | null;
   storage: string;
   preparation: string[];
   servings: string;
@@ -143,12 +159,13 @@ export type ProductDTO = {
   addons: number[];
 };
 
-export type BundleFixedItem = { productId: number; slug: string; name: string; qty: number; image: string; available: boolean };
+export type BundleFixedItem = { productId: number; slug: string; name: string; qty: number; image: string; pricePence?: number; available: boolean };
 export type BundleStepOption = {
   productId: number;
   slug: string;
   name: string;
   image: string;
+  pricePence?: number;
   spiceLevel: number;
   dietary: string[];
   available: boolean;

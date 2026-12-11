@@ -63,7 +63,7 @@ export default async function AllergensPage() {
             href="/food-information"
             className="inline-flex h-11 items-center gap-2 rounded-btn bg-gold px-5 text-xs font-bold uppercase tracking-[0.14em] text-forest transition-opacity hover:opacity-90"
           >
-            View Dish-by-Dish Allergen Matrix <Icon name="arrow-right" className="h-4 w-4" />
+            View Food Information &amp; Dietary Guide <Icon name="arrow-right" className="h-4 w-4" />
           </Link>
         </div>
       </PageHero>
@@ -108,9 +108,9 @@ export default async function AllergensPage() {
             <li>
               <strong className="text-forest">Online before you order:</strong> Every product page and our{" "}
               <Link href="/food-information" className="font-semibold text-forest underline underline-offset-4">
-                Food Information portal
+                Food Information guide
               </Link>{" "}
-              displays Contains and May Contain declarations.
+              displays our general 14-allergen food safety notice and contact details.
             </li>
             <li>
               <strong className="text-forest">On request:</strong> Contact our kitchen team at any time for detailed ingredient or supplier declarations.
@@ -149,13 +149,9 @@ export default async function AllergensPage() {
           <div className="mt-5 grid gap-4 md:grid-cols-3">
             <div className="rounded-2xl border border-forest/10 bg-sage/60 p-5">
               <p className="text-xs font-bold uppercase tracking-wider text-forest/70">Step 1</p>
-              <h3 className="mt-1 font-semibold text-forest">Check the Pack &amp; Matrix</h3>
+              <h3 className="mt-1 font-semibold text-forest">Check the Pack Label</h3>
               <p className="mt-1.5 text-sm text-charcoal/80">
-                Review our{" "}
-                <Link href="/food-information" className="font-semibold text-forest underline underline-offset-4">
-                  Allergen Matrix
-                </Link>{" "}
-                and always check the physical label on arrival.
+                Always check the physical pack label on arrival — allergens are printed in bold within the ingredients list.
               </p>
             </div>
             <div className="rounded-2xl border border-forest/10 bg-sage/60 p-5">
