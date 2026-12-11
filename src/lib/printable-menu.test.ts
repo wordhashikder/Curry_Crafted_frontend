@@ -81,10 +81,14 @@ describe("PrintableMenu grouping & category coverage", () => {
     ]);
     // Verify Saag Bhajee Fritters is grouped under Starters
     expect(sections.find((s) => s.id === "starters")?.items.some((p) => p.name === "Saag Bhajee Fritters")).toBe(true);
-    // Every individual curry has Pack · 500g; matched drinks have ml volumes; Poppadoms is Pack of 4
+    // Every individual curry has Pack · 500g; Poppadoms is Pack of 4; Drinks follow reference parity (no volume/servings label)
     expect(activeProducts.filter((p) => MAIN_CATEGORIES.includes(p.category)).every((p) => p.packSize === "Pack · 500g")).toBe(true);
     expect(activeProducts.find((p) => p.slug === "popadoms")?.packSize).toBe("Pack of 4");
-    expect(activeProducts.find((p) => p.slug === "cola-barr")?.packSize).toBe("Can · 330ml");
+    const drinks = activeProducts.filter((p) => p.category === "drinks");
+    expect(drinks.length).toBe(8);
+    expect(drinks.every((p) => p.packSize === "" && p.servings === "")).toBe(true);
+    expect(drinks.find((p) => p.slug === "apple-and-passion-fruit")?.name).toBe("Apple and Passion Fruit");
+    expect(drinks.find((p) => p.slug === "mango-lassi")?.name).toBe("Mango Lassi");
     // Every active product appears in exactly one storefront category filter tab (0 orphaned, 0 duplicated)
     expect(MENU_FILTERS.map((f) => f.label)).toEqual([
       "Chicken",
