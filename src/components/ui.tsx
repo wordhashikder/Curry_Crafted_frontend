@@ -307,6 +307,8 @@ export function PageHero({
     side?: "right";
     /** A self-contained scene (the subject sits on one side): below `lg` it becomes a band above the copy instead of a backdrop, and on `lg`+ the intro stays clear of the subject. */
     scene?: boolean;
+    /** With `scene`: on `lg`+ also keeps the headline clear of the subject, wrapping it earlier. For long headlines over a busy scene. */
+    narrow?: boolean;
   };
   children?: ReactNode;
 }) {
@@ -344,7 +346,7 @@ export function PageHero({
             {eyebrow}
           </Eyebrow>
         )}
-        <h1 className="display mt-4 max-w-4xl text-[clamp(2.4rem,6vw,4.5rem)] text-cream">{title}</h1>
+        <h1 className={cx("display mt-4 max-w-4xl text-[clamp(2.4rem,6vw,4.5rem)] text-cream", scene && image?.narrow && "lg:max-w-[min(40rem,52%)]")}>{title}</h1>
         {intro && <p className={cx("mt-5 max-w-2xl text-base leading-relaxed text-cream/80 md:text-lg", scene && "lg:max-w-[min(34rem,46%)]")}>{intro}</p>}
         {children}
       </div>

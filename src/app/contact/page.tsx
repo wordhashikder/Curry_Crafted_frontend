@@ -17,7 +17,7 @@ export default async function ContactPage() {
   ];
   return (
     <>
-      <PageHero crumbs={[{ label: "Home", href: "/" }, { label: "Contact" }]} eyebrow="Contact us" title={<>We&apos;re Here <em className="text-gold-metal">to Help.</em></>} intro="Questions about an order, delivery, allergens or rewards? Send us a message and the team will get back to you." />
+      <PageHero image={{ src: "/images/hero-contact.jpg", position: "50% 60%", mobilePosition: "100% 50%", scene: true, narrow: true }} crumbs={[{ label: "Home", href: "/" }, { label: "Contact" }]} eyebrow="Contact us" title={<>We&apos;re Here <em className="text-gold-metal">to Help.</em></>} intro="Questions about an order, delivery, allergens or rewards? Send us a message and the team will get back to you." />
       <section className="container-x grid gap-10 py-12 md:py-16 lg:grid-cols-12">
         <div className="lg:col-span-7">
           <div className="rounded-3xl bg-white p-6 shadow-[var(--shadow-card)] md:p-9">

@@ -1,13 +1,14 @@
 import Image from "next/image";
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { stepLabel } from "@/lib/bundle-text";
 import { formatPrice, type BundleDTO, type Range } from "@/lib/types";
 import { Breadcrumbs, Eyebrow, Icon, RangeBadge, btn, cx } from "./ui";
 
 export function bundleContents(b: Pick<BundleDTO, "mainsCount" | "sidesCount" | "config">): string {
   if (b.config) {
     const fixedParts = b.config.fixedItems.map((f) => `${f.qty}× ${f.name}`);
-    const stepParts = b.config.steps.map((s) => `${s.requiredQty}× ${s.title.replace(/^Pick Your /i, "")}`);
+    const stepParts = b.config.steps.map((s) => `${s.requiredQty}× ${stepLabel(s.title)}`);
     return [...stepParts, ...fixedParts].join(" · ");
   }
   return `${b.mainsCount} main${b.mainsCount === 1 ? "" : "s"} + ${b.sidesCount} side${b.sidesCount === 1 ? "" : "s"}`;

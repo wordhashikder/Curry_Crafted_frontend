@@ -4,7 +4,7 @@ import { CollectionBanner, InfoCard } from "@/components/blocks";
 import { Catalogue } from "@/components/catalogue";
 import { Reveal } from "@/components/client-ui";
 import { PostcodeChecker } from "@/components/postcode";
-import { Eyebrow, SampleNote } from "@/components/ui";
+import { Eyebrow } from "@/components/ui";
 import { getProducts } from "@/lib/catalog";
 import { frozenRangeEnabled, getConfig } from "@/lib/config";
 import { formatPriceShort, hourLabel, listWeekdays } from "@/lib/types";
@@ -68,12 +68,11 @@ export default async function ChilledPage() {
             <InfoCard icon="truck" title="Delivery">
               <p>
                 Minimum order {formatPriceShort(delivery.chilled.minOrderPence)}. Delivery {formatPriceShort(delivery.chilled.chargePence)}
-                {delivery.chilled.freeOverPence !== null && `, free over ${formatPriceShort(delivery.chilled.freeOverPence)}`}.
+                {delivery.chilled.freeOverPence !== null && `, free on orders of ${formatPriceShort(delivery.chilled.freeOverPence)} or more`}.
               </p>
               <p><Link href="/delivery" className="font-semibold text-forest underline underline-offset-4">Read delivery information</Link></p>
             </InfoCard>
           </div>
-          <SampleNote className="mt-6 max-w-2xl" />
         </div>
       </section>
     </>

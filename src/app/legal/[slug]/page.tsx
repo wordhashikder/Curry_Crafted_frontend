@@ -52,6 +52,14 @@ const DOCS: Record<string, Doc> = {
   },
 };
 
+// Hero backdrop per policy page. Pages without an entry keep the plain hero.
+const HERO: Record<string, { src: string; position: string; mobilePosition: string; scene: true, narrow: true }> = {
+  privacy: { src: "/images/hero-privacy.jpg", position: "50% 55%", mobilePosition: "100% 50%", scene: true, narrow: true },
+  cookies: { src: "/images/hero-cookies.jpg", position: "50% 55%", mobilePosition: "100% 50%", scene: true, narrow: true },
+  terms: { src: "/images/hero-terms.jpg", position: "50% 50%", mobilePosition: "100% 50%", scene: true, narrow: true },
+  returns: { src: "/images/hero-returns.jpg", position: "50% 55%", mobilePosition: "100% 50%", scene: true, narrow: true },
+};
+
 type Props = { params: Promise<{ slug: string }> };
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
@@ -65,7 +73,7 @@ export default async function LegalPage({ params }: Props) {
   if (!doc) notFound();
   return (
     <>
-      <PageHero crumbs={[{ label: "Home", href: "/" }, { label: doc.title }]} eyebrow="Policies" title={doc.title} intro={doc.intro} />
+      <PageHero image={HERO[slug]} crumbs={[{ label: "Home", href: "/" }, { label: doc.title }]} eyebrow="Policies" title={doc.title} intro={doc.intro} />
       <div className="container-x grid gap-10 py-12 md:py-16 lg:grid-cols-[15rem_1fr]">
         <nav aria-label="Policies" className="lg:sticky lg:top-24 lg:h-fit">
           <ul className="no-scrollbar -mx-5 flex gap-2 overflow-x-auto px-5 lg:mx-0 lg:block lg:space-y-1 lg:px-0">

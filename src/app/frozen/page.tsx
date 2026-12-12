@@ -51,7 +51,7 @@ export default async function FrozenPage() {
             <InfoCard icon="truck" title="Delivery information">
               <p>
                 Minimum order {formatPriceShort(delivery.frozen.minOrderPence)}. Delivery {formatPriceShort(delivery.frozen.chargePence)}
-                {delivery.frozen.freeOverPence !== null && `, free over ${formatPriceShort(delivery.frozen.freeOverPence)}`}.
+                {delivery.frozen.freeOverPence !== null && `, free on orders of ${formatPriceShort(delivery.frozen.freeOverPence)} or more`}.
               </p>
               <p>Order by {hourLabel(f.cutoffHour)} on a dispatch day to catch that day&apos;s courier.</p>
               <p><Link href="/delivery" className="font-semibold text-forest underline underline-offset-4">Read delivery information</Link></p>

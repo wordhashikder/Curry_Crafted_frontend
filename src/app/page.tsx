@@ -241,12 +241,12 @@ export default async function HomePage() {
               {frozen ? (
                 <>
                   Minimum order {formatPriceShort(delivery.chilled.minOrderPence)} chilled ({formatPriceShort(delivery.chilled.chargePence)} delivery
-                  {delivery.chilled.freeOverPence !== null && `, free over ${formatPriceShort(delivery.chilled.freeOverPence)}`}), {formatPriceShort(delivery.frozen.minOrderPence)} frozen.
+                  {delivery.chilled.freeOverPence !== null && `, free on orders of ${formatPriceShort(delivery.chilled.freeOverPence)} or more`}), {formatPriceShort(delivery.frozen.minOrderPence)} frozen.
                 </>
               ) : (
                 <>
                   Minimum order {formatPriceShort(delivery.chilled.minOrderPence)} · {formatPriceShort(delivery.chilled.chargePence)} delivery
-                  {delivery.chilled.freeOverPence !== null && `, free over ${formatPriceShort(delivery.chilled.freeOverPence)}`}.
+                  {delivery.chilled.freeOverPence !== null && `, free on orders of ${formatPriceShort(delivery.chilled.freeOverPence)} or more`}.
                 </>
               )}{" "}
               <Link href="/delivery" className="font-semibold text-forest underline underline-offset-4">

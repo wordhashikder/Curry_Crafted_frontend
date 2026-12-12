@@ -16,6 +16,7 @@ export default async function FoodInformationPage() {
   return (
     <>
       <PageHero
+        image={{ src: "/images/hero-food-information.jpg", position: "80% 60%", mobilePosition: "100% 50%", scene: true }}
         crumbs={[{ label: "Home", href: "/" }, { label: "Food Information" }]}
         eyebrow="Food information"
         title={

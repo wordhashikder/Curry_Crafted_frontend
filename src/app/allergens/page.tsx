@@ -49,6 +49,7 @@ export default async function AllergensPage() {
   return (
     <>
       <PageHero
+        image={{ src: "/images/hero-allergens.jpg", position: "50% 45%", mobilePosition: "90% 50%", scene: true }}
         crumbs={[{ label: "Home", href: "/" }, { label: "Food Information", href: "/food-information" }, { label: "Allergen & Food Safety" }]}
         eyebrow="Food safety & compliance"
         title={

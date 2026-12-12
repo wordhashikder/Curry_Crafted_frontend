@@ -12,6 +12,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
   return (
     <>
       <PageHero
+        image={{ src: "/images/hero-search.jpg", position: "50% 55%", mobilePosition: "100% 50%", side: "right" }}
         crumbs={[{ label: "Home", href: "/" }, { label: "Search" }]}
         eyebrow="Search"
         title={q ? <>Results for <em className="text-gold-metal">“{q.slice(0, 60)}”</em></> : <>Search <em className="text-gold-metal">the Menu.</em></>}

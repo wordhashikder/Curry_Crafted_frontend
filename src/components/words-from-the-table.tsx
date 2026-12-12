@@ -17,41 +17,10 @@ type TableReview = {
 };
 
 /**
- * Review copy from the supplied design. Replace these with real, approved customer reviews (with consent)
- * before launch: the section intro promises that every review shown has been checked.
+ * Real, approved customer reviews only (with the customer's consent). The list is empty on purpose: the section intro
+ * promises every review has been checked, so the whole section stays hidden until genuine reviews are added here.
  */
-const REVIEWS: TableReview[] = [
-  {
-    id: "amina-k",
-    name: "Amina K.",
-    initials: "AK",
-    avatar: "bg-forest",
-    rating: 5,
-    when: "3 days ago",
-    title: "The spice depth is unlike any chilled curry we’ve ever bought. True 8-hour hand craftsmanship.",
-    body: "We received our Saturday dispatch in dry ice and left it to gently temper before heating on the stovetop on low heat for 14 minutes. The gravy didn’t split—the cultured butter emulsified with the smoked Kashmiri chilies beautifully. The char on the chicken thighs tasted like authentic tandoor clay ovens, not liquid smoke.",
-  },
-  {
-    id: "david-m",
-    name: "David M.",
-    initials: "DM",
-    avatar: "bg-[#7a5418]",
-    rating: 5,
-    when: "3 days ago",
-    title: "Legitimate fine-dining restaurant standard at home on a Tuesday evening.",
-    body: "I am usually skeptical of premade gourmet curries claiming artisan heritage, but this completely reset my expectations. The chicken retains incredible moisture—tender to the fork without disintegrating. The acidity from the sun-ripened tomatoes cuts through the butter cleanly, so you don’t feel weighed down.",
-  },
-  {
-    id: "priya-ravi-s",
-    name: "Priya & Ravi S.",
-    initials: "PR",
-    avatar: "bg-forest-700",
-    rating: 5,
-    when: "3 days ago",
-    title: "Tastes like it simmered for 8 hours on a slow flame — sensational naan pairing.",
-    body: "Growing up with grandmothers who hand-ground whole cumin and green cardamom on stone silbattas, we are tough judges. Curry Crafted captured that layered release of spices where the clove and mace announce themselves only at the back of the throat. Truly exceptional culinary discipline.",
-  },
-];
+const REVIEWS: TableReview[] = [];
 
 function Stars({ rating }: { rating: number }) {
   return (
@@ -128,6 +97,8 @@ export function WordsFromTheTable() {
       <Icon name={step === -1 ? "chevron-left" : "chevron-right"} className="h-5 w-5 stroke-[2.4]" />
     </button>
   );
+
+  if (count === 0) return null;
 
   return (
     <section className="overflow-x-clip py-20 md:py-28" aria-labelledby="table-reviews-heading">

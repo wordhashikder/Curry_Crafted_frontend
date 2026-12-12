@@ -189,17 +189,6 @@ export function PostcodeChecker({ tone = "light", id = "postcode-check", showTil
           )}
         </div>
       )}
-      <p className={cx("mt-4 text-xs leading-relaxed", tone === "dark" ? "text-cream/55" : "text-charcoal/60")}>
-        {frozenOn ? (
-          <>
-            Preview coverage is sample data. Try <strong>DY9 8DU</strong> (chilled and frozen) or <strong>EH1 1YZ</strong> (frozen only).
-          </>
-        ) : (
-          <>
-            Preview coverage is sample data. Try <strong>DY9 8DU</strong> (chilled) or <strong>EH1 1YZ</strong> (outside the chilled area).
-          </>
-        )}
-      </p>
     </div>
   );
 }
@@ -270,9 +259,6 @@ export function PostcodeModal() {
                 : "Enter your postcode and we'll show which Curry Crafted meals are available in your area. Chilled is delivered to selected postcodes.")}
           </p>
           <PostcodeFields form={form} tone="light" id="postcode-modal" />
-          <p className="text-xs text-charcoal/60">
-            Preview coverage is sample data. Try <strong>DY9 8DU</strong> or <strong>EH1 1YZ</strong>.
-          </p>
         </div>
       )}
     </Modal>

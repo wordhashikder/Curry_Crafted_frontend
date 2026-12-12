@@ -72,7 +72,6 @@ database (first loaded from `backend/app/seed/data/seed.json`). Accounts, orders
 | --- | --- |
 | Demo account | `demo@currycrafted.test` / `Curry1234!` (250 reward points) |
 | Chilled postcode | `DY9 8DU`. Any other valid UK postcode, e.g. `SW1A 1AA`, is frozen-only |
-| Promo code | `WELCOME10` (10% off, £25 minimum) |
 | Test card, success | `4242 4242 4242 4242`, any future expiry, any 3-digit CVC |
 | Test card, declined | `4000 0000 0000 0002` |
 | Minimums | Chilled £20, frozen £30 |

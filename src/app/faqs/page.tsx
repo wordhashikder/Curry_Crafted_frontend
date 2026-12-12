@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { PageHero, SampleNote, btn } from "@/components/ui";
+import { PageHero, btn } from "@/components/ui";
 import { frozenRangeEnabled, getConfig } from "@/lib/config";
 import { formatPrice, formatPriceShort, hourLabel, listWeekdays } from "@/lib/types";
 
@@ -14,7 +14,7 @@ export default async function FaqPage() {
   const cs = c.chilledSchedule;
   const fs = c.frozenSchedule;
   const transit = fs.transitDaysMin === fs.transitDaysMax ? `${fs.transitDaysMin}` : `${fs.transitDaysMin} to ${fs.transitDaysMax}`;
-  const free = (p: number | null) => (p === null ? "" : ` Delivery is free on orders over ${formatPriceShort(p)}.`);
+  const free = (p: number | null) => (p === null ? "" : ` Delivery is free on orders of ${formatPriceShort(p)} or more.`);
 
   const allGroups: { id: string; title: string; items: ([string, string] | false)[] }[] = [
     { id: "ordering", title: "Ordering", items: [
@@ -64,7 +64,7 @@ export default async function FaqPage() {
 
   return (
     <>
-      <PageHero crumbs={[{ label: "Home", href: "/" }, { label: "FAQs" }]} eyebrow="Help centre" title={<>Frequently Asked <em className="text-gold-metal">Questions.</em></>} intro={`Everything you need to know about ordering ahead, ${frozenOn ? "chilled and frozen delivery" : "chilled delivery"}, payment and rewards.`} />
+      <PageHero image={{ src: "/images/hero-faqs.jpg", position: "50% 45%", mobilePosition: "100% 50%", scene: true, narrow: true }} crumbs={[{ label: "Home", href: "/" }, { label: "FAQs" }]} eyebrow="Help centre" title={<>Frequently Asked <em className="text-gold-metal">Questions.</em></>} intro={`Everything you need to know about ordering ahead, ${frozenOn ? "chilled and frozen delivery" : "chilled delivery"}, payment and rewards.`} />
       <div className="container-x grid gap-10 py-12 md:py-16 lg:grid-cols-[15rem_1fr]">
         <nav aria-label="FAQ topics" className="lg:sticky lg:top-24 lg:h-fit">
           <ul className="no-scrollbar -mx-5 flex gap-2 overflow-x-auto px-5 lg:mx-0 lg:block lg:space-y-1 lg:px-0">
@@ -74,7 +74,6 @@ export default async function FaqPage() {
           </ul>
         </nav>
         <div className="space-y-12">
-          <SampleNote>Delivery charges, minimums, cut-offs, slots and reward rates quoted here are read from the store configuration and currently hold placeholder values.</SampleNote>
           {groups.map((g) => (
             <section key={g.id} id={g.id} aria-labelledby={`${g.id}-h`} className="scroll-mt-28">
               <h2 id={`${g.id}-h`} className="display text-3xl text-forest">{g.title}</h2>

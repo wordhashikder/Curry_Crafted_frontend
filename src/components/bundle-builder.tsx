@@ -17,6 +17,7 @@ import {
   type ProductDTO,
   type Range,
 } from "@/lib/types";
+import { reviewHeading, stepLabel, stepRemaining } from "@/lib/bundle-text";
 import { bundleContents } from "./blocks";
 import { QuantitySelector } from "./client-ui";
 import { ChilledStatus } from "./postcode";
@@ -185,7 +186,7 @@ export function BundleBuilder({ bundles, products, initialSlug, initialRange }: 
       ? (() => {
           for (const st of cfgSteps) {
             const left = st.requiredQty - stepHave(st);
-            if (left > 0) return `Choose ${left} more in ${st.title.toLowerCase()}.`;
+            if (left > 0) return stepRemaining(left, st.title);
           }
           if (!allActiveAddonsValid) return "Finish selecting items for your enabled add-ons.";
           return "Your bundle is ready to review.";
@@ -590,7 +591,7 @@ export function BundleBuilder({ bundles, products, initialSlug, initialRange }: 
           {isConfigured && bundle && cfg && step === 3 && (
             <div className="space-y-6">
               <div>
-                <h2 className="display text-3xl text-forest md:text-4xl">Review your {bundle.name}</h2>
+                <h2 className="display text-3xl text-forest md:text-4xl">{reviewHeading(bundle.name)}</h2>
                 <p className="mt-1.5 text-sm text-charcoal/75">Check your selections, Lamb supplements and final price before adding to your basket.</p>
               </div>
 
@@ -735,7 +736,7 @@ export function BundleBuilder({ bundles, products, initialSlug, initialRange }: 
 
           {!isConfigured && step === 3 && bundle && (
             <div>
-              <h2 className="display text-3xl text-forest md:text-4xl">Review your {bundle.name}</h2>
+              <h2 className="display text-3xl text-forest md:text-4xl">{reviewHeading(bundle.name)}</h2>
               <p className="mt-1.5 text-sm text-charcoal/75">Check everything looks right, then add the bundle to your basket.</p>
               <ul className="mt-6 divide-y divide-forest/10 rounded-3xl bg-white px-5 shadow-[var(--shadow-card)]">
                 {legacyChosen.map((p) => (
@@ -774,7 +775,7 @@ export function BundleBuilder({ bundles, products, initialSlug, initialRange }: 
             <>
               <div className="mt-5 space-y-4">
                 {cfgSteps.map((st) => (
-                  <Meter key={st.id} label={st.title.replace(/^Pick Your /i, "")} have={stepHave(st)} need={st.requiredQty} />
+                  <Meter key={st.id} label={stepLabel(st.title)} have={stepHave(st)} need={st.requiredQty} />
                 ))}
               </div>
               {cfg.fixedItems.length > 0 && (

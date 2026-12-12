@@ -99,7 +99,6 @@ function PromoField() {
             <Icon name="alert" className="mt-0.5 h-4 w-4 flex-none" /> {applied.message}
           </p>
         )}
-        {!applied && <p className="text-xs text-charcoal/60">Preview code: WELCOME10 (placeholder offer).</p>}
       </div>
     </div>
   );

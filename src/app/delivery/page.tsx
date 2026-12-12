@@ -3,7 +3,7 @@ import Link from "next/link";
 import { InfoCard } from "@/components/blocks";
 import { PostcodeChecker } from "@/components/postcode";
 import { SchedulePreview } from "@/components/schedule";
-import { Eyebrow, PageHero, RangeBadge, SampleNote } from "@/components/ui";
+import { Eyebrow, PageHero, RangeBadge } from "@/components/ui";
 import { frozenRangeEnabled, getConfig } from "@/lib/config";
 import { getFrozenRestrictions } from "@/lib/orders";
 import { formatPrice, hourLabel, listWeekdays } from "@/lib/types";
@@ -29,9 +29,9 @@ export default async function DeliveryPage() {
   return (
     <>
       {frozenOn ? (
-        <PageHero crumbs={[{ label: "Home", href: "/" }, { label: "Delivery Information" }]} eyebrow="Delivery information & policy" title={<>Two Ranges. <em className="text-gold-metal">Two Ways to Deliver.</em></>} intro="Chilled meals are delivered by our own refrigerated service to selected postcodes. Frozen meals are sent UK-wide by tracked courier. Here's exactly how each works." />
+        <PageHero image={{ src: "/images/hero-delivery-route.jpg", position: "50% 60%", mobilePosition: "100% 50%", scene: true, narrow: true }} crumbs={[{ label: "Home", href: "/" }, { label: "Delivery Information" }]} eyebrow="Delivery information & policy" title={<>Two Ranges. <em className="text-gold-metal">Two Ways to Deliver.</em></>} intro="Chilled meals are delivered by our own refrigerated service to selected postcodes. Frozen meals are sent UK-wide by tracked courier. Here's exactly how each works." />
       ) : (
-        <PageHero crumbs={[{ label: "Home", href: "/" }, { label: "Delivery Information" }]} eyebrow="Delivery information & policy" title={<>How Chilled <em className="text-gold-metal">Delivery Works.</em></>} intro="Chilled meals are delivered by our own refrigerated service to selected postcodes. Here's exactly how it works." />
+        <PageHero image={{ src: "/images/hero-delivery-route.jpg", position: "50% 60%", mobilePosition: "100% 50%", scene: true, narrow: true }} crumbs={[{ label: "Home", href: "/" }, { label: "Delivery Information" }]} eyebrow="Delivery information & policy" title={<>How Chilled <em className="text-gold-metal">Delivery Works.</em></>} intro="Chilled meals are delivered by our own refrigerated service to selected postcodes. Here's exactly how it works." />
       )}
 
       <section className="container-x relative z-10 -mt-8" aria-labelledby="coverage-heading">
@@ -49,27 +49,26 @@ export default async function DeliveryPage() {
         <section aria-labelledby="compare-heading">
           <h2 id="compare-heading" className="display text-3xl text-forest md:text-4xl">Charges, minimums and cut-offs</h2>
           <div className="mt-6 overflow-x-auto rounded-3xl bg-white shadow-[var(--shadow-card)]" tabIndex={0} role="region" aria-label="Delivery comparison">
-            <table className="w-full min-w-[40rem] text-sm">
-              <thead>
+            <table className="w-full text-sm md:min-w-[40rem]">
+              <thead className="max-md:hidden">
                 <tr className="border-b border-forest/15">
                   <th scope="col" className="w-1/4 px-5 py-5 text-left text-xs font-semibold uppercase tracking-wider text-charcoal/60">&nbsp;</th>
                   <th scope="col" className="px-5 py-5 text-left"><RangeBadge range="chilled" /></th>
                   {frozenOn && <th scope="col" className="px-5 py-5 text-left"><RangeBadge range="frozen" /></th>}
                 </tr>
               </thead>
-              <tbody className="[&_td]:px-5 [&_td]:py-4 [&_td]:align-top [&_td]:leading-relaxed [&_td]:text-charcoal/85 [&_th]:px-5 [&_th]:py-4 [&_th]:text-left [&_th]:align-top [&_th]:font-semibold [&_th]:text-forest [&_tr]:border-b [&_tr]:border-forest/5">
-                <tr><th scope="row">Delivery coverage</th><td>Selected postcodes only, validated at checkout</td>{frozenOn && <td>UK-wide, subject to the restrictions below</td>}</tr>
-                <tr><th scope="row">Delivery method</th><td>Curry Crafted refrigerated delivery</td>{frozenOn && <td>Tracked courier in insulated packaging</td>}</tr>
-                <tr><th scope="row">Minimum order value</th><td>{formatPrice(chilled.minOrderPence)}</td>{frozenOn && <td>{formatPrice(frozen.minOrderPence)}</td>}</tr>
-                <tr><th scope="row">Delivery charge</th><td>{formatPrice(chilled.chargePence)}{chilled.freeOverPence !== null && <>; free over {formatPrice(chilled.freeOverPence)}</>}</td>{frozenOn && <td>{formatPrice(frozen.chargePence)}{frozen.freeOverPence !== null && <>; free over {formatPrice(frozen.freeOverPence)}</>}{surcharge.length > 0 && "; remote-area surcharge may apply"}</td>}</tr>
-                <tr><th scope="row">Delivery days</th><td>{listWeekdays(cs.deliveryWeekdays)}</td>{frozenOn && <td>Dispatched {listWeekdays(fs.dispatchWeekdays)}; arrives {transit} working day{fs.transitDaysMax === 1 ? "" : "s"} later</td>}</tr>
-                <tr><th scope="row">Time slots</th><td>{cs.slots.map((s) => s.label).join(", ")}</td>{frozenOn && <td>None. Courier delivery during the day.</td>}</tr>
-                <tr><th scope="row">Order cut-off</th><td>{hourLabel(cs.cutoffHour)}, {cs.cutoffDaysBefore} day{cs.cutoffDaysBefore === 1 ? "" : "s"} before delivery</td>{frozenOn && <td>{hourLabel(fs.cutoffHour)} on the dispatch day</td>}</tr>
-                <tr className="!border-0"><th scope="row">Booking ahead</th><td>Up to {cs.horizonDays} days in advance</td>{frozenOn && <td>Sent on the next available dispatch day</td>}</tr>
+              <tbody className={`[&_td]:px-5 [&_td]:py-4 [&_td]:align-top [&_td]:leading-relaxed [&_td]:text-charcoal/85 [&_th]:px-5 [&_th]:py-4 [&_th]:text-left [&_th]:align-top [&_th]:font-semibold [&_th]:text-forest [&_tr]:border-b [&_tr]:border-forest/5 max-md:[&_tr]:block max-md:[&_tr]:px-5 max-md:[&_tr]:py-4 max-md:[&_th]:block max-md:[&_th]:p-0 max-md:[&_th]:pb-1 max-md:[&_td]:block max-md:[&_td]:p-0 max-md:[&_td]:py-1 ${frozenOn ? "max-md:[&_td]:before:mb-0.5 max-md:[&_td]:before:block max-md:[&_td]:before:text-[0.7rem] max-md:[&_td]:before:font-semibold max-md:[&_td]:before:uppercase max-md:[&_td]:before:tracking-wider max-md:[&_td]:before:text-charcoal/55 max-md:[&_td]:before:content-[attr(data-label)]" : ""}`}>
+                <tr><th scope="row">Delivery coverage</th><td data-label="Chilled">Selected postcodes only, validated at checkout</td>{frozenOn && <td data-label="Frozen">UK-wide, subject to the restrictions below</td>}</tr>
+                <tr><th scope="row">Delivery method</th><td data-label="Chilled">Curry Crafted refrigerated delivery</td>{frozenOn && <td data-label="Frozen">Tracked courier in insulated packaging</td>}</tr>
+                <tr><th scope="row">Minimum order value</th><td data-label="Chilled">{formatPrice(chilled.minOrderPence)}</td>{frozenOn && <td data-label="Frozen">{formatPrice(frozen.minOrderPence)}</td>}</tr>
+                <tr><th scope="row">Delivery charge</th><td data-label="Chilled">{formatPrice(chilled.chargePence)}{chilled.freeOverPence !== null && <>; free on orders of {formatPrice(chilled.freeOverPence)} or more</>}</td>{frozenOn && <td data-label="Frozen">{formatPrice(frozen.chargePence)}{frozen.freeOverPence !== null && <>; free on orders of {formatPrice(frozen.freeOverPence)} or more</>}{surcharge.length > 0 && "; remote-area surcharge may apply"}</td>}</tr>
+                <tr><th scope="row">Delivery days</th><td data-label="Chilled">{listWeekdays(cs.deliveryWeekdays)}</td>{frozenOn && <td data-label="Frozen">Dispatched {listWeekdays(fs.dispatchWeekdays)}; arrives {transit} working day{fs.transitDaysMax === 1 ? "" : "s"} later</td>}</tr>
+                <tr><th scope="row">Time slots</th><td data-label="Chilled">{cs.slots.map((s) => s.label).join(", ")}</td>{frozenOn && <td data-label="Frozen">None. Courier delivery during the day.</td>}</tr>
+                <tr><th scope="row">Order cut-off</th><td data-label="Chilled">{hourLabel(cs.cutoffHour)}, {cs.cutoffDaysBefore} day{cs.cutoffDaysBefore === 1 ? "" : "s"} before delivery</td>{frozenOn && <td data-label="Frozen">{hourLabel(fs.cutoffHour)} on the dispatch day</td>}</tr>
+                <tr className="!border-0"><th scope="row">Booking ahead</th><td data-label="Chilled">Up to {cs.horizonDays} days in advance</td>{frozenOn && <td data-label="Frozen">Sent on the next available dispatch day</td>}</tr>
               </tbody>
             </table>
           </div>
-          <SampleNote className="mt-4 max-w-3xl">Chilled delivery runs Friday and Saturday with a £20 minimum order, £4 delivery fee (free on orders of £30 or more), and a provisional 8pm previous-day ordering cut-off.</SampleNote>
         </section>
 
         <section aria-labelledby="schedule-heading" className="grid gap-10 lg:grid-cols-12">
