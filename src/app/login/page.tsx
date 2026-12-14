@@ -25,7 +25,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
         </div>
       }
     >
-      <LoginForm next={next} />
+      <LoginForm next={next} dashboardUrl={process.env.DASHBOARD_URL?.trim().replace(/\/$/, "") ?? ""} />
     </AuthShell>
   );
 }

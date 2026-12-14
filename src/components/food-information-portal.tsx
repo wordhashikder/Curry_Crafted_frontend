@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useMemo } from "react";
+import { ReheatingInstructions } from "@/components/reheating";
 import { Icon, cx } from "@/components/ui";
 import { DESSERT_CATEGORY, DRINK_CATEGORY, formatPrice, vegClass, type ProductDTO } from "@/lib/types";
 
@@ -213,12 +214,7 @@ export function FoodInformationPortal({
                 <Icon name="flame" className="h-5 w-5" />
               </span>
               <h3 className="display mt-5 text-2xl text-forest">Heating &amp; Reheating</h3>
-              <ul className="mt-3 space-y-2 text-sm leading-relaxed text-charcoal/80">
-                <li className="flex gap-2.5"><span className="text-forest">•</span> <strong>Microwave (800W):</strong> pierce the film, heat for 3 minutes, stir halfway, then heat for a further 1–2 minutes.</li>
-                <li className="flex gap-2.5"><span className="text-forest">•</span> <strong>Hob:</strong> empty into a saucepan and warm gently over medium heat for 6–8 minutes, stirring occasionally.</li>
-                <li className="flex gap-2.5"><span className="text-forest">•</span> Always check the dish is piping hot throughout (75°C+) and let stand for 1 minute before serving.</li>
-                <li className="flex gap-2.5"><span className="text-forest">•</span> Follow pack-specific instructions and never reheat more than once.</li>
-              </ul>
+              <ReheatingInstructions className="mt-4" />
             </div>
 
             {frozenOn && (

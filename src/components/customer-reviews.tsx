@@ -2,13 +2,15 @@
 
 import { useRef, useState, type CSSProperties } from "react";
 import { Reveal } from "@/components/client-ui";
-import { Eyebrow, Icon, cx } from "@/components/ui";
+import Link from "next/link";
+import { Eyebrow, Icon, btn, cx } from "@/components/ui";
+import { type ReviewFeed, reviewInitials, reviewWhen } from "@/lib/reviews";
 
 type TableReview = {
   id: string;
   name: string;
   initials: string;
-  /** Avatar colour behind the initials, as in the design. */
+  /** Avatar colour behind the initials. */
   avatar: string;
   rating: number;
   when: string;
@@ -16,11 +18,10 @@ type TableReview = {
   body: string;
 };
 
-/**
- * Real, approved customer reviews only (with the customer's consent). The list is empty on purpose: the section intro
- * promises every review has been checked, so the whole section stays hidden until genuine reviews are added here.
- */
-const REVIEWS: TableReview[] = [];
+const AVATARS = ["bg-forest", "bg-gold-deep", "bg-[#8a3b2a]", "bg-[#3f5d4a]"];
+
+/** The CTA the client asked for, shown with or without reviews. */
+const CTA_TEXT = "Loved your meal? Please leave us a review to let us know your thoughts!";
 
 function Stars({ rating }: { rating: number }) {
   return (
@@ -61,12 +62,21 @@ function ReviewCard({ r }: { r: TableReview }) {
 }
 
 /**
- * Home page "Words From the Table." reviews. Three cards side by side on desktop, two on tablets and one on phones.
+ * Home page "What Our Customers Say" reviews. Three cards side by side on desktop, two on tablets and one on phones.
  * The arrows (and a swipe on touch screens) move one review at a time and wrap around. Each slot stacks every review
  * in the same grid cell and shows one, so cards keep the height of the longest review and the page never jumps.
  */
-export function WordsFromTheTable() {
-  const items = REVIEWS;
+export function CustomerReviews({ feed }: { feed: ReviewFeed }) {
+  const items: TableReview[] = feed.reviews.map((r, i) => ({
+    id: `${i}-${r.createdAt ?? ""}`,
+    name: r.name,
+    initials: reviewInitials(r.name),
+    avatar: AVATARS[i % AVATARS.length] ?? "bg-forest",
+    rating: r.rating,
+    when: reviewWhen(r.createdAt),
+    title: r.headline,
+    body: r.reflections,
+  }));
   const [start, setStart] = useState(0);
   const [dir, setDir] = useState<1 | -1>(1);
   const touchX = useRef<number | null>(null);
@@ -98,18 +108,50 @@ export function WordsFromTheTable() {
     </button>
   );
 
-  if (count === 0) return null;
+  // The admin's "homepage reviews" switch is OFF (or the backend can't be reached): show nothing at all.
+  if (!feed.enabled) return null;
+
+  const cta = (
+    <div className="mx-auto mt-10 max-w-xl text-center md:mt-12">
+      <p className="text-base font-medium leading-relaxed text-forest md:text-lg">{CTA_TEXT}</p>
+      <Link href="/account/orders" className={btn("primary", "md", "mt-5")}>
+        Leave a review
+      </Link>
+    </div>
+  );
 
   return (
     <section className="overflow-x-clip py-20 md:py-28" aria-labelledby="table-reviews-heading">
       <div className="container-x">
         <Reveal className="mx-auto max-w-3xl text-center">
-          <Eyebrow className="justify-center">Customer rewards</Eyebrow>
+          <Eyebrow className="justify-center">Customer reviews</Eyebrow>
           <h2 id="table-reviews-heading" className="display mt-4 text-[clamp(2.1rem,4.6vw,3.75rem)] font-bold text-forest">
-            Words From the Table.
+            What Our Customers Say
           </h2>
           <p className="mt-2 text-sm leading-relaxed text-charcoal/75 md:text-base">Every review is checked by our team before it’s published — so nothing here is invented.</p>
+          {feed.summary.count > 0 && feed.summary.average > 0 && (
+            <p className="mt-4 flex items-center justify-center gap-2 text-sm text-charcoal/75">
+              <Stars rating={Math.round(feed.summary.average)} />
+              <span>
+                {feed.summary.average.toFixed(1)} out of 5 · {feed.summary.count} {feed.summary.count === 1 ? "review" : "reviews"}
+              </span>
+            </p>
+          )}
         </Reveal>
+
+        {count === 0 && (
+          <Reveal delay={120} className="mx-auto mt-10 max-w-2xl rounded-[1.25rem] bg-white p-8 text-center shadow-[var(--shadow-card)] md:mt-12 md:p-10">
+            <p className="flex justify-center gap-1" aria-hidden="true">
+              {[0, 1, 2, 3, 4].map((n) => (
+                <Icon key={n} name="star" className="h-6 w-6 text-gold-muted/60" />
+              ))}
+            </p>
+            <p className="display mt-4 text-xl font-bold text-forest md:text-2xl">Be one of our first reviewers</p>
+            <p className="mt-2 text-[0.95rem] leading-relaxed text-charcoal/70">Order your favourites, then tell us what you thought. Your rating and words will help other customers choose.</p>
+          </Reveal>
+        )}
+
+        {count > 0 && (
 
         <Reveal delay={120} className="mt-10 md:mt-12">
           <div role="region" aria-roledescription="carousel" aria-label="Customer reviews" className="relative lg:px-14 min-[1400px]:px-0">
@@ -164,6 +206,9 @@ export function WordsFromTheTable() {
             </div>
           </div>
         </Reveal>
+        )}
+
+        {cta}
       </div>
     </section>
   );

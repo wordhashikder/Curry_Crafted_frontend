@@ -63,7 +63,7 @@ export default async function ChilledPage() {
               <p>Keep refrigerated at 5°C or below and enjoy by the use-by date on each pack. Most dishes can be frozen at home on the day of delivery.</p>
             </InfoCard>
             <InfoCard icon="flame" title="Preparation">
-              <p>Heat in the microwave or on the hob in minutes. Full instructions are on every product page and on the pack.</p>
+              <p>Heat in the microwave, oven or on the hob in minutes. Full instructions are on every product page and on the pack.</p>
             </InfoCard>
             <InfoCard icon="truck" title="Delivery">
               <p>

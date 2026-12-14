@@ -5,7 +5,9 @@ import { SectionHeading } from "@/components/blocks";
 import { JsonLd } from "@/components/json-ld";
 import { ProductCard } from "@/components/product-card";
 import { BoughtTogether, Gallery, PurchasePanel } from "@/components/product-detail";
-import { Breadcrumbs, DietaryTags, Icon, RangeBadge, SpiceLevel } from "@/components/ui";
+import { ReheatingInstructions } from "@/components/reheating";
+import { Breadcrumbs, DietaryTags, Icon, RangeBadge, SpiceGuide, SpiceLevel } from "@/components/ui";
+import { parseReheating } from "@/lib/reheating";
 import { getProductBySlug, getProducts } from "@/lib/catalog";
 import { SITE_URL } from "@/lib/site";
 import { DESSERT_CATEGORY, DRINK_CATEGORY, MAIN_CATEGORIES, categoryLabel, rangeLabel } from "@/lib/types";
@@ -59,6 +61,8 @@ export default async function ProductPage({ params, searchParams }: Props) {
   const pickedRelated = picked(product.related ?? []);
   const related = [...pickedRelated, ...autoRelated.filter((p) => !pickedRelated.some((r) => r.id === p.id))].slice(0, 4);
   const chilled = product.range !== "frozen";
+  const showSpice = product.category !== DESSERT_CATEGORY && product.category !== DRINK_CATEGORY;
+  const reheating = parseReheating(product.preparation);
   const packSize = product.packSize || product.variants[0]?.label || "";
 
   const productLd = {
@@ -110,7 +114,7 @@ export default async function ProductPage({ params, searchParams }: Props) {
           <p className="mt-4 text-lg leading-relaxed text-charcoal/80">{product.shortDescription}</p>
 
           <div className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-3">
-            {product.category !== DESSERT_CATEGORY && product.category !== DRINK_CATEGORY && <SpiceLevel level={product.spiceLevel} />}
+            {showSpice && <SpiceLevel level={product.spiceLevel} />}
             <DietaryTags dietary={product.dietary} />
             {packSize && (
               <span className="flex items-center gap-1.5 text-xs font-semibold text-forest">
@@ -156,6 +160,11 @@ export default async function ProductPage({ params, searchParams }: Props) {
                 <p className="text-sm leading-relaxed text-charcoal/85">{product.description}</p>
               </Panel>
             )}
+            {showSpice && (
+              <Panel title="Spice level guide" icon="chilli" open>
+                <SpiceGuide current={product.spiceLevel} />
+              </Panel>
+            )}
             {product.storage && (
               <Panel title={chilled ? "Chilled storage" : "Frozen storage"} icon={chilled ? "drop" : "snowflake"}>
                 <p className="text-sm leading-relaxed text-charcoal/85">{product.storage}</p>
@@ -163,15 +172,19 @@ export default async function ProductPage({ params, searchParams }: Props) {
             )}
             {/* Drinks have no heating steps, so the panel is left out when there are none. */}
             {product.preparation.length > 0 && (
-              <Panel title={chilled ? "Heating instructions" : "Preparation & cooking instructions"} icon="flame">
-                <ol className="space-y-2 text-sm leading-relaxed text-charcoal/85">
-                  {product.preparation.map((step, i) => (
-                    <li key={i} className="flex gap-3">
-                      <span className="grid h-6 w-6 flex-none place-items-center rounded-full bg-forest text-xs font-bold text-gold">{i + 1}</span>
-                      {step}
-                    </li>
-                  ))}
-                </ol>
+              <Panel title={chilled ? "Heating instructions" : "Preparation & cooking instructions"} icon="flame" open={Boolean(reheating)}>
+                {reheating ? (
+                  <ReheatingInstructions reheating={reheating} />
+                ) : (
+                  <ol className="space-y-2 text-sm leading-relaxed text-charcoal/85">
+                    {product.preparation.map((step, i) => (
+                      <li key={i} className="flex gap-3">
+                        <span className="grid h-6 w-6 flex-none place-items-center rounded-full bg-forest text-xs font-bold text-gold">{i + 1}</span>
+                        {step}
+                      </li>
+                    ))}
+                  </ol>
+                )}
               </Panel>
             )}
           </div>

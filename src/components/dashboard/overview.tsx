@@ -7,7 +7,7 @@ import { formatPlaced, formatShortDay, itemCount, type DashboardOrder } from "@/
 import { useAccountFeatures } from "@/lib/account-features";
 import { nextActivePlan } from "@/lib/account-types";
 import { ReorderButton } from "../account-ui";
-import { cx } from "../ui";
+import { cx, Icon } from "../ui";
 import { dashBtn } from "./buttons";
 import { StatusChip } from "./status-chip";
 
@@ -21,7 +21,7 @@ type Props = {
 
 const Arrow = () => <span aria-hidden="true" className="text-[0.8rem] text-charcoal/45 transition-transform group-hover:translate-x-0.5">→</span>;
 
-function StatCard({ label, value, sub, tone }: { label: string; value: string; sub: ReactNode; tone: "forest" | "gold" | "green" | "amber" }) {
+function StatCard({ label, value, sub, tone, icon }: { label: string; value: string; sub: ReactNode; tone: "forest" | "gold" | "green" | "amber"; icon: string }) {
   const tones = {
     forest: "bg-forest text-white [--glow:rgba(68,108,80,0.45)]",
     gold: "bg-[#ecc66c] text-forest [--glow:rgba(255,236,180,0.55)]",
@@ -30,9 +30,12 @@ function StatCard({ label, value, sub, tone }: { label: string; value: string; s
   };
   const labelTone = { forest: "text-white/80", gold: "text-forest/75", green: "text-white/85", amber: "text-white/85" };
   return (
-    <div className={cx("relative overflow-hidden rounded-xl px-5 pb-4 pt-5", tones[tone])}>
+    <div className={cx("relative overflow-hidden rounded-2xl px-5 pb-5 pt-5 shadow-[0_1px_2px_rgba(15,36,24,0.06),0_16px_30px_-18px_rgba(15,36,24,0.55)] transition-transform duration-200 hover:-translate-y-0.5", tones[tone])}>
       <span aria-hidden="true" className="pointer-events-none absolute -right-6 -top-10 h-40 w-40 rounded-full bg-[radial-gradient(circle,var(--glow)_0%,transparent_70%)]" />
-      <p className={cx("relative text-[0.66rem] font-bold uppercase tracking-[0.18em]", labelTone[tone])}>{label}</p>
+      <span aria-hidden="true" className={cx("absolute right-4 top-4 grid h-9 w-9 place-items-center rounded-xl", tone === "gold" ? "bg-forest/10 text-forest" : "bg-white/12 text-white")}>
+        <Icon name={icon} className="h-[1.1rem] w-[1.1rem]" />
+      </span>
+      <p className={cx("relative pr-11 text-[0.66rem] font-bold uppercase tracking-[0.18em]", labelTone[tone])}>{label}</p>
       <p className="display relative mt-3.5 text-[2rem] leading-none">{value}</p>
       <div className={cx("relative mt-2 text-[0.8rem]", tone === "gold" ? "text-forest/80" : "text-white/85")}>{sub}</div>
     </div>
@@ -47,26 +50,27 @@ export function DashboardOverview({ orders, lifetimeSpentPence, inProgress, poin
   const latest = orders[0];
 
   const quickRow =
-    "group flex h-[2.375rem] w-full items-center justify-between rounded-md border border-[#ece6d8] bg-white px-4 text-[0.82rem] font-medium text-forest transition-colors hover:border-[#d9b867] hover:bg-[#fdfaf2]";
+    "group flex h-[2.5rem] w-full items-center justify-between rounded-xl border border-[#ece6d8] bg-white px-4 text-[0.82rem] font-medium text-forest transition-colors hover:border-[#d9b867] hover:bg-[#fdfaf2]";
 
   return (
     <div className="space-y-6">
       <h1 className="sr-only">Overview</h1>
 
       <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
-        <StatCard tone="forest" label="Lifetime orders" value={String(orders.length)} sub={`${formatPrice(lifetimeSpentPence)} spent`} />
+        <StatCard tone="forest" icon="receipt" label="Lifetime orders" value={String(orders.length)} sub={`${formatPrice(lifetimeSpentPence)} spent`} />
         <StatCard
           tone="gold"
+          icon="award"
           label="Loyalty points"
           value={points.toLocaleString("en-GB")}
           sub={<span className="inline-flex rounded bg-[#d6b664] px-2 py-0.5 text-[0.7rem] font-semibold text-forest" title={`${pointsPerPound} point per £1 spent`}>{pointsPerPound}/£1</span>}
         />
-        <StatCard tone="green" label="Active plans" value={String(activePlans.length)} sub={next ? `Next ${formatShortDay(next.nextBox)}` : "No boxes scheduled"} />
-        <StatCard tone="amber" label="In progress" value={String(inProgress)} sub={`order${inProgress === 1 ? "" : "s"} being cooked`} />
+        <StatCard tone="green" icon="refresh" label="Active plans" value={String(activePlans.length)} sub={next ? `Next ${formatShortDay(next.nextBox)}` : "No boxes scheduled"} />
+        <StatCard tone="amber" icon="flame" label="In progress" value={String(inProgress)} sub={`order${inProgress === 1 ? "" : "s"} being cooked`} />
       </div>
 
       <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_19.25rem]">
-        <section aria-labelledby="recent-orders" className="self-start rounded-2xl bg-white p-5 shadow-[0_1px_2px_rgba(15,36,24,0.04),0_10px_30px_-18px_rgba(15,36,24,0.2)] sm:p-7">
+        <section aria-labelledby="recent-orders" className="self-start rounded-3xl border border-[#efe8d6] bg-white p-5 shadow-[0_1px_2px_rgba(15,36,24,0.04),0_18px_40px_-24px_rgba(15,36,24,0.3)] sm:p-7">
           <div className="flex items-center justify-between gap-3">
             <h2 id="recent-orders" className="display text-[1.5rem] text-forest sm:text-[1.75rem]">Recent orders</h2>
             <Link href="/account/orders" className="inline-flex items-center gap-1.5 text-[0.72rem] font-semibold uppercase tracking-[0.12em] text-charcoal/70 transition-colors hover:text-forest">
@@ -81,7 +85,7 @@ export function DashboardOverview({ orders, lifetimeSpentPence, inProgress, poin
                   <li key={o.reference}>
                     <Link
                       href={`/account/orders?order=${encodeURIComponent(o.reference)}`}
-                      className="flex items-center justify-between gap-4 rounded-lg border border-[#ece6d8] px-4 py-4 transition-colors hover:border-[#d9b867] sm:px-5"
+                      className="flex items-center justify-between gap-4 rounded-xl border border-[#ece6d8] px-4 py-4 transition-all duration-200 hover:-translate-y-px hover:border-[#d9b867] hover:bg-[#fdfaf2] hover:shadow-sm sm:px-5"
                     >
                       <span className="min-w-0">
                         <span className="flex flex-wrap items-center gap-2">
@@ -107,7 +111,8 @@ export function DashboardOverview({ orders, lifetimeSpentPence, inProgress, poin
         </section>
 
         <div className="space-y-6">
-          <section aria-labelledby="next-delivery" className="on-dark rounded-2xl bg-forest p-6 text-white">
+          <section aria-labelledby="next-delivery" className="on-dark relative overflow-hidden rounded-3xl bg-forest p-6 text-white shadow-[0_22px_44px_-26px_rgba(15,36,24,0.8)]">
+            <span aria-hidden="true" className="pointer-events-none absolute -right-10 -top-14 h-48 w-48 rounded-full bg-[radial-gradient(circle,rgba(232,196,106,0.3)_0%,transparent_68%)]" />
             <p className="text-[0.66rem] font-bold uppercase tracking-[0.18em] text-gold">Next delivery</p>
             {next ? (
               <>
@@ -131,7 +136,7 @@ export function DashboardOverview({ orders, lifetimeSpentPence, inProgress, poin
             )}
           </section>
 
-          <section aria-labelledby="quick-actions" className="rounded-2xl bg-white p-6 shadow-[0_1px_2px_rgba(15,36,24,0.04),0_10px_30px_-18px_rgba(15,36,24,0.2)]">
+          <section aria-labelledby="quick-actions" className="rounded-3xl border border-[#efe8d6] bg-white p-6 shadow-[0_1px_2px_rgba(15,36,24,0.04),0_18px_40px_-24px_rgba(15,36,24,0.3)]">
             <h2 id="quick-actions" className="text-[0.66rem] font-bold uppercase tracking-[0.18em] text-[#ac7c1d]">Quick actions</h2>
             <ul className="mt-5 space-y-2.5">
               <li>

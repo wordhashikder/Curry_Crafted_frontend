@@ -153,7 +153,7 @@ export function OrdersView({ orders, pickupName, initialOrder }: { orders: Dashb
           onSubmit={async (review) => {
             if (!(await addReview(reviewRef, review))) return;
             setReviewRef(null);
-            toast("Thank you. Your review has been posted.");
+            toast("Thank you. Your review has been received and will appear once our team approves it.");
           }}
         />
       )}
@@ -300,7 +300,7 @@ function OrderDrawer({
           {canReview &&
             (review ? (
               <button type="button" disabled className={dashBtn("outline-dark", "lg", "w-full")}>
-                Review posted
+                Review submitted
               </button>
             ) : (
               <button type="button" onClick={onReview} aria-haspopup="dialog" className={dashBtn("outline-dark", "lg", "w-full")}>
@@ -422,8 +422,12 @@ function ReviewModal({ reference, onClose, onSubmit }: { reference: string; onCl
             className={cx(field, "mt-2 resize-y")}
           />
 
-          <button type="submit" className="mt-5 inline-flex h-10 w-full items-center justify-center gap-2.5 rounded-md bg-forest text-[0.8rem] font-semibold uppercase tracking-[0.06em] text-white transition-colors hover:bg-forest-700">
-            Post your review
+          <p className="mt-3 text-[0.72rem] leading-relaxed text-charcoal/65">
+            Our team checks every review before it can appear on the website, shown with your first name and last initial only.
+          </p>
+
+          <button type="submit" className="mt-4 inline-flex h-10 w-full items-center justify-center gap-2.5 rounded-md bg-forest text-[0.8rem] font-semibold uppercase tracking-[0.06em] text-white transition-colors hover:bg-forest-700">
+            Submit your review
             <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" aria-hidden="true">
               <path d="M5 4l15 8l-15 8l2.5-8L5 4zM7.5 12H13" />
             </svg>

@@ -4,7 +4,7 @@ import { AmbientVideo } from "@/components/ambient-video";
 import Link from "next/link";
 import { SectionHeading } from "@/components/blocks";
 import { Reveal } from "@/components/client-ui";
-import { Breadcrumbs, Eyebrow, Icon, SampleNote, btn } from "@/components/ui";
+import { Breadcrumbs, Eyebrow, Icon, btn } from "@/components/ui";
 import { frozenRangeEnabled } from "@/lib/config";
 
 export const dynamic = "force-dynamic";
@@ -88,7 +88,24 @@ export default async function OurStoryPage() {
             <p className="on-dark absolute inset-x-0 bottom-0 bg-gradient-to-t from-forest/90 to-transparent p-6 pt-20 text-base font-medium text-cream">On your table in minutes, tasting the way it left our pan.</p>
           </Reveal>
         </div>
-        <SampleNote className="mt-8 max-w-2xl">Brand story copy is placeholder text written for this preview. Replace with Curry Crafted&apos;s own story, sourcing details and kitchen photography.</SampleNote>
+      </section>
+
+      <section className="bg-cream-dark/60 py-20 md:py-28" aria-labelledby="chef-heading">
+        <div className="container-x">
+          <Reveal className="mx-auto max-w-3xl text-center">
+            <span className="mx-auto grid h-16 w-16 place-items-center rounded-full bg-forest text-gold ring-4 ring-gold/30">
+              <Icon name="award" className="h-8 w-8" />
+            </span>
+            <Eyebrow className="mt-8 justify-center">Meet our chef</Eyebrow>
+            <h2 id="chef-heading" className="display mt-4 text-[clamp(2.2rem,5.2vw,4rem)] text-forest">
+              Crafted by an <em className="whitespace-nowrap text-gold-deep">Award-Winning Chef</em>
+            </h2>
+            <span className="mx-auto mt-6 block h-px w-24 bg-gradient-to-r from-transparent via-gold-muted to-transparent" aria-hidden="true" />
+            <p className="mt-6 text-lg leading-relaxed text-charcoal/85 md:text-xl md:leading-relaxed">
+              Every meal is created by our highly experienced, award-winning young chef working within the hospitality industry. Drawing on family with decades of kitchen expertise, passion for authentic flavours and careful attention to every single ingredient, each dish is freshly prepared to deliver restaurant-quality food straight to your door.
+            </p>
+          </Reveal>
+        </div>
       </section>
 
       <section className="on-dark bg-forest py-20 text-center text-cream md:py-28">

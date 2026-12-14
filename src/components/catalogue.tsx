@@ -6,6 +6,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import {
   DIET_FILTERS,
   MENU_FILTERS,
+  SPICE_DESCRIPTIONS,
   SPICE_LABELS,
   formatPrice,
   groupByMenuCategory,
@@ -18,7 +19,7 @@ import { PrintableMenu } from "./printable-menu";
 import { ProductCard } from "./product-card";
 import { useFrozenRange } from "./site-settings";
 import { useStore } from "./store";
-import { Icon, Notice, btn, cx, inputClass } from "./ui";
+import { Icon, Notice, SpiceLevel, btn, cx, inputClass } from "./ui";
 
 type Sort = "popular" | "newest" | "price-asc" | "price-desc";
 
@@ -317,13 +318,11 @@ export function Catalogue({
         <legend className="eyebrow text-forest/70">Spice level</legend>
         <div className="mt-2.5 space-y-1">
           {SPICE_LABELS.map((label, level) => (
-            <label key={label} className="flex min-h-11 cursor-pointer items-center gap-3 rounded-xl px-2 text-sm font-medium text-charcoal hover:bg-forest/5">
+            <label key={label} title={SPICE_DESCRIPTIONS[level]} className="flex min-h-11 cursor-pointer items-center gap-3 rounded-xl px-2 text-sm font-medium text-charcoal hover:bg-forest/5">
               <input type="checkbox" className={check} checked={spice.includes(level)} onChange={() => setSpice((l) => toggle(l, level))} />
               <span className="flex-1">{label}</span>
-              <span className="flex" aria-hidden="true">
-                {[1, 2, 3].map((i) => (
-                  <Icon key={i} name="flame" className={cx("h-3.5 w-3.5", i <= level ? "text-forest" : "text-forest/20")} />
-                ))}
+              <span aria-hidden="true">
+                <SpiceLevel level={level} showLabel={false} />
               </span>
             </label>
           ))}

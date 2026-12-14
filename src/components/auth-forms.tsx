@@ -18,13 +18,14 @@ async function post(url: string, body: unknown): Promise<{ ok: boolean; data: Re
   }
 }
 
-export function LoginForm({ next }: { next: string }) {
+export function LoginForm({ next, dashboardUrl = "" }: { next: string; dashboardUrl?: string }) {
   const router = useRouter();
   const { setUser, toast } = useStore();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [errors, setErrors] = useState<Errors>({});
   const [formError, setFormError] = useState<string | null>(null);
+  const [staffPortal, setStaffPortal] = useState(false);
   const [state, setState] = useState<"idle" | "loading" | "success">("idle");
   const lock = useRef(false);
 
@@ -39,11 +40,14 @@ export function LoginForm({ next }: { next: string }) {
     if (Object.keys(fields).length) return;
     lock.current = true;
     setState("loading");
-    const { ok, data } = await post("/api/auth/login", { email, password });
+    setStaffPortal(false);
+    // One sign-in for every role; "storefront" tells the server which website is asking.
+    const { ok, data } = await post("/api/auth/login", { email, password, audience: "storefront" });
     if (!ok) {
       lock.current = false;
       setState("idle");
       setErrors((data.fields as Errors) ?? {});
+      setStaffPortal(data.code === "wrong_portal");
       setFormError(String(data.error ?? "Sign in failed."));
       return;
     }
@@ -56,7 +60,20 @@ export function LoginForm({ next }: { next: string }) {
 
   return (
     <form onSubmit={submit} noValidate className="space-y-5">
-      {formError && <Notice tone="error">{formError}</Notice>}
+      {formError && (
+        <Notice tone="error">
+          {formError}
+          {staffPortal && dashboardUrl && (
+            <>
+              {" "}
+              <a href={`${dashboardUrl}/login`} className="font-semibold underline underline-offset-4">
+                Go to the staff dashboard
+              </a>
+              .
+            </>
+          )}
+        </Notice>
+      )}
       {state === "success" && <Notice tone="success" title="Signed in">Taking you to your account…</Notice>}
       <Field label="Email" htmlFor="email" error={errors.email}>
         <input id="email" name="email" type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} aria-invalid={errors.email ? true : undefined} aria-describedby={errors.email ? "email-error" : undefined} className={inputClass} />
@@ -196,29 +213,32 @@ export function RegisterForm({ next, referralCode }: { next: string; referralCod
   );
 }
 
-/** Password reset depends on the transactional email service, which is a pending integration. */
 export function ForgotForm() {
   const [email, setEmail] = useState("");
   const [error, setError] = useState<string | null>(null);
-  const [submitted, setSubmitted] = useState(false);
+  const [message, setMessage] = useState<string | null>(null);
+  const [loading, setLoading] = useState(false);
 
-  const submit = (e: FormEvent) => {
+  const submit = async (e: FormEvent) => {
     e.preventDefault();
+    if (loading) return;
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email.trim())) return setError("Enter the email address you registered with.");
     setError(null);
-    setSubmitted(true);
+    setLoading(true);
+    const { ok, data } = await post("/api/auth/forgot-password", { email, audience: "storefront" });
+    setLoading(false);
+    if (!ok) return setError(String((data.fields as Errors | undefined)?.email ?? data.error ?? "We couldn't send the link. Please try again."));
+    setMessage(String(data.message ?? "If an account exists for that email, we've sent a link to choose a new password."));
   };
 
-  if (submitted) {
+  if (message) {
     return (
-      <Notice title="Reset emails aren't connected yet">
-        <p>
-          In the live site, a reset link would now be emailed to <strong>{email}</strong> if an account exists. The email service hasn&apos;t been connected to this preview, so no email has been sent.
-        </p>
+      <Notice tone="success" title="Check your inbox">
+        <p>{message}</p>
         <p className="mt-2">
-          Need access now?{" "}
+          Nothing after a few minutes? Check your spam folder, or{" "}
           <Link href="/contact" className="font-semibold text-forest underline underline-offset-4">
-            Contact us
+            contact us
           </Link>{" "}
           and we&apos;ll help.
         </p>
@@ -231,8 +251,91 @@ export function ForgotForm() {
       <Field label="Email" htmlFor="email" error={error}>
         <input id="email" type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} aria-invalid={error ? true : undefined} aria-describedby={error ? "email-error" : undefined} className={inputClass} />
       </Field>
-      <button type="submit" className={btn("primary", "lg", "w-full")}>
-        Send reset link
+      <button type="submit" disabled={loading} className={btn("primary", "lg", "w-full")}>
+        {loading ? (
+          <>
+            <span className="spinner" /> Sending…
+          </>
+        ) : (
+          "Send reset link"
+        )}
+      </button>
+    </form>
+  );
+}
+
+export function ResetForm({ token }: { token: string }) {
+  const [password, setPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [errors, setErrors] = useState<Errors>({});
+  const [formError, setFormError] = useState<string | null>(null);
+  const [invalidLink, setInvalidLink] = useState(!token);
+  const [state, setState] = useState<"idle" | "loading" | "done">("idle");
+
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    if (state !== "idle") return;
+    const fields: Errors = {};
+    if (password.length < 8) fields.password = "Use at least 8 characters.";
+    if (confirmPassword !== password) fields.confirmPassword = "Passwords don't match.";
+    setErrors(fields);
+    setFormError(null);
+    if (Object.keys(fields).length) return;
+    setState("loading");
+    const { ok, data } = await post("/api/auth/reset-password", { token, password, confirmPassword });
+    if (!ok) {
+      setState("idle");
+      if (data.code === "invalid_token") return setInvalidLink(true);
+      setErrors((data.fields as Errors) ?? {});
+      setFormError(String(data.error ?? "We couldn't change your password."));
+      return;
+    }
+    setState("done");
+  };
+
+  if (state === "done") {
+    return (
+      <div className="space-y-5">
+        <Notice tone="success" title="Password updated">
+          You&apos;ve been signed out everywhere for your security. Sign in with your new password.
+        </Notice>
+        <Link href="/login" className={btn("primary", "lg", "w-full")}>
+          Sign in
+        </Link>
+      </div>
+    );
+  }
+
+  if (invalidLink) {
+    return (
+      <div className="space-y-5">
+        <Notice tone="error" title="This link can't be used">
+          It may have expired or already been used. Reset links work once and last an hour.
+        </Notice>
+        <Link href="/forgot-password" className={btn("primary", "lg", "w-full")}>
+          Request a new link
+        </Link>
+      </div>
+    );
+  }
+
+  return (
+    <form onSubmit={submit} noValidate className="space-y-5">
+      {formError && <Notice tone="error">{formError}</Notice>}
+      <Field label="New password" htmlFor="password" error={errors.password} hint="At least 8 characters.">
+        <PasswordInput id="password" value={password} onChange={setPassword} autoComplete="new-password" invalid={Boolean(errors.password)} className={inputClass} />
+      </Field>
+      <Field label="Confirm new password" htmlFor="confirmPassword" error={errors.confirmPassword}>
+        <PasswordInput id="confirmPassword" value={confirmPassword} onChange={setConfirmPassword} autoComplete="new-password" invalid={Boolean(errors.confirmPassword)} className={inputClass} />
+      </Field>
+      <button type="submit" disabled={state === "loading"} className={btn("primary", "lg", "w-full")}>
+        {state === "loading" ? (
+          <>
+            <span className="spinner" /> Saving…
+          </>
+        ) : (
+          "Save new password"
+        )}
       </button>
     </form>
   );

@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { ReheatingInstructions } from "@/components/reheating";
 import { Icon, PageHero } from "@/components/ui";
 import { getConfig } from "@/lib/config";
 
@@ -211,12 +212,7 @@ export default async function AllergensPage() {
               <p className="flex items-center gap-2 font-semibold text-forest">
                 <Icon name="flame" className="h-4 w-4" /> Reheating
               </p>
-              <ul className="mt-3 space-y-2 text-sm text-charcoal/85">
-                <li>• Heat until piping hot throughout (core temperature 75°C+).</li>
-                <li>• Stir halfway through heating for even temperature distribution.</li>
-                <li>• Never reheat any dish more than once.</li>
-                <li>• Follow pack-specific times and let stand for 1 minute before serving.</li>
-              </ul>
+              <ReheatingInstructions className="mt-3" />
             </div>
           </div>
           <div className="mt-5 rounded-2xl border border-gold-muted bg-gold/15 p-4 text-sm text-forest">

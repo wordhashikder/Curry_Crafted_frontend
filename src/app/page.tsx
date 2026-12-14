@@ -4,16 +4,16 @@ import type { CSSProperties } from "react";
 import { AmbientVideo } from "@/components/ambient-video";
 import { BundleCard, SectionHeading } from "@/components/blocks";
 import { Reveal } from "@/components/client-ui";
+import { CustomerReviews } from "@/components/customer-reviews";
 import { HeroMedia } from "@/components/hero-media";
 import { MenuCategories } from "@/components/menu-categories";
 import { ChilledStatus, PostcodeChecker } from "@/components/postcode";
 import { ProductCard } from "@/components/product-card";
 import { SchedulePreview } from "@/components/schedule";
 import { Eyebrow, Icon, RangeBadge, btn } from "@/components/ui";
-import { WordsFromTheTable } from "@/components/words-from-the-table";
 import { getBundles, getProducts } from "@/lib/catalog";
 import { frozenRangeEnabled, getConfig } from "@/lib/config";
-import { testimonials } from "@/lib/testimonials";
+import { getReviewFeed } from "@/lib/reviews-server";
 import { formatPrice, formatPriceShort, hourLabel, listWeekdays } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
@@ -80,7 +80,7 @@ function Hero({ frozen }: { frozen: boolean }) {
 
 export default async function HomePage() {
   // frozen = the admin dashboard's Frozen range switch. Off: the homepage is Chilled only.
-  const [products, bundles, config, frozen] = await Promise.all([getProducts(), getBundles(), getConfig(), frozenRangeEnabled()]);
+  const [products, bundles, config, frozen, reviewFeed] = await Promise.all([getProducts(), getBundles(), getConfig(), frozenRangeEnabled(), getReviewFeed()]);
   const featured = products.filter((p) => p.featured && p.available).slice(0, 8);
   const homeBundles = bundles.filter((b) => b.range === "chilled").slice(0, 3);
   const { rewards, referral, chilledSchedule, frozenSchedule, delivery } = config;
@@ -339,33 +339,8 @@ export default async function HomePage() {
         </div>
       </section>
 
-      {/* 9. Testimonials: rendered only when real, approved reviews exist in src/lib/testimonials.ts */}
-      {testimonials.length > 0 && (
-        <section className="container-x py-20 md:py-28" aria-labelledby="reviews-heading">
-          <Reveal>
-            <SectionHeading align="center" eyebrow="From our customers" title={<span id="reviews-heading">Words From the Table.</span>} />
-          </Reveal>
-          <div className="mt-12 grid gap-6 md:grid-cols-3">
-            {testimonials.slice(0, 3).map((t, i) => (
-              <Reveal key={t.id} delay={i * 100} as="article" className="flex flex-col rounded-3xl bg-white p-7 ring-1 ring-forest/10">
-                <p className="flex gap-1 text-gold" role="img" aria-label={`${t.rating} out of 5 stars`}>
-                  {[0, 1, 2, 3, 4].map((n) => (
-                    <Icon key={n} name="star" className={n < t.rating ? "h-4 w-4" : "h-4 w-4 opacity-25"} />
-                  ))}
-                </p>
-                <blockquote className="display mt-6 flex-1 text-2xl italic leading-snug text-forest">&ldquo;{t.quote}&rdquo;</blockquote>
-                <footer className="mt-8 border-t border-forest/10 pt-5 text-sm">
-                  <p className="font-semibold text-forest">{t.name}</p>
-                  <p className="text-charcoal/60">{t.detail}</p>
-                </footer>
-              </Reveal>
-            ))}
-          </div>
-        </section>
-      )}
-
-      {/* Words From the Table (new): customer reviews carousel, directly before the closing CTA and footer */}
-      <WordsFromTheTable />
+      {/* What Our Customers Say: approved reviews + CTA, directly before the closing CTA and footer. Hidden until the admin switches "homepage reviews" ON. */}
+      <CustomerReviews feed={reviewFeed} />
 
       {/* 10. Final CTA */}
       <section className="on-dark relative overflow-hidden bg-forest text-cream" aria-labelledby="cta-heading">

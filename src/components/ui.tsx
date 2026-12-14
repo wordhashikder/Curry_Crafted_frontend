@@ -1,7 +1,7 @@
 import Link from "next/link";
 import Image from "next/image";
 import type { ReactNode } from "react";
-import { DIETARY, SPICE_LABELS, formatPrice, type ProductRange } from "@/lib/types";
+import { DIETARY, SPICE_DESCRIPTIONS, SPICE_LABELS, formatPrice, type ProductRange } from "@/lib/types";
 
 export function cx(...parts: (string | false | null | undefined)[]): string {
   return parts.filter(Boolean).join(" ");
@@ -121,6 +121,8 @@ const ICONS: Record<string, string> = {
   book: "M12 6.500C10 5 7 4.500 4 5v13.500c3-.500 6 0 8 1.500c2-1.500 5-2 8-1.500V5c-3-.500-6 0-8 1.500zM12 6.500V20",
   utensils: "M7 3v18M4.500 3v5a2.500 2.500 0 0 0 5 0V3M17 21V3c-2 1-3.500 3.500-3.500 7v3H17",
   receipt: "M6 3h12v18l-2-1.500L14 21l-2-1.500L10 21l-2-1.500L6 21V3zM9 8h6M9 12h6M9 16h3",
+  award: "M12 14a5.500 5.500 0 1 0 0-11a5.500 5.500 0 0 0 0 11zM8.800 13.100L7.500 21l4.500-2.600l4.500 2.600l-1.300-7.900M12 6.200l.9 1.800l2 .3l-1.400 1.400l.3 2l-1.800-.9l-1.800.9l.3-2L9.100 8.300l2-.3z",
+  chilli: "M15.2 6.4c3.2.9 4.3 4 2.5 7.4-2.1 4-6.4 6.6-12.7 6.9-.7 0-.8-.3-.3-.6 3.1-1.8 4.6-4.4 5.2-7.2.5-2.5 1.7-5.7 5.3-6.5zM14.6 6.6c-.4-1.7.4-3.1 2.3-3.9",
 };
 
 export function Icon({ name, className = "h-5 w-5" }: { name: string; className?: string }) {
@@ -191,17 +193,59 @@ export function Price({ pence, from = false, className }: { pence: number; from?
   );
 }
 
-export function SpiceLevel({ level, tone = "dark", showLabel = true }: { level: number; tone?: "dark" | "light"; showLabel?: boolean }) {
-  const label = SPICE_LABELS[level] ?? "Mild";
+/** Filled chilli, drawn once and reused. Colour comes from currentColor. */
+const CHILLI_BODY = "M15.2 6.4c3.2.9 4.3 4 2.5 7.4-2.1 4-6.4 6.6-12.7 6.9-.7 0-.8-.3-.3-.6 3.1-1.8 4.6-4.4 5.2-7.2.5-2.5 1.7-5.7 5.3-6.5z";
+const CHILLI_STEM = "M14.6 6.6c-.4-1.7.4-3.1 2.3-3.9";
+
+function Chilli({ className }: { className?: string }) {
   return (
-    <span className={cx("inline-flex items-center gap-1.5 text-xs font-medium", tone === "dark" ? "text-charcoal/75" : "text-cream/80")} title={`Spice level: ${label}`}>
-      <span className="flex items-center" aria-hidden="true">
-        {[1, 2, 3].map((i) => (
-          <Icon key={i} name="flame" className={cx("h-3.5 w-3.5", i <= level ? (tone === "dark" ? "text-forest" : "text-gold") : tone === "dark" ? "text-forest/20" : "text-cream/25")} />
+    <svg viewBox="0 0 24 24" aria-hidden="true" className={className}>
+      <path d={CHILLI_BODY} fill="currentColor" />
+      <path d={CHILLI_STEM} fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+/** Spice level as 1-4 chillies (the stored level is 0-3). Used on cards, product pages, bundles and filters. */
+export function SpiceLevel({ level, tone = "dark", showLabel = true }: { level: number; tone?: "dark" | "light"; showLabel?: boolean }) {
+  const index = Math.min(Math.max(Math.trunc(level) || 0, 0), SPICE_LABELS.length - 1);
+  const label = SPICE_LABELS[index];
+  const on = tone === "dark" ? "text-chilli" : "text-chilli-light";
+  const off = tone === "dark" ? "text-forest/15" : "text-cream/20";
+  return (
+    <span className={cx("inline-flex items-center gap-1.5 text-xs font-medium", tone === "dark" ? "text-charcoal/75" : "text-cream/80")} title={`Spice level: ${label} (${index + 1} of ${SPICE_LABELS.length})`}>
+      <span className="flex items-center gap-px" aria-hidden="true">
+        {SPICE_LABELS.map((name, i) => (
+          <Chilli key={name} className={cx("h-[1.1rem] w-[1.1rem]", i <= index ? on : off)} />
         ))}
       </span>
       {showLabel ? label : <span className="sr-only">{label}</span>}
     </span>
+  );
+}
+
+/** The four spice levels explained. `current` highlights the level of the dish being viewed. */
+export function SpiceGuide({ current, className }: { current?: number; className?: string }) {
+  return (
+    <ul className={cx("grid gap-2", className)}>
+      {SPICE_LABELS.map((label, i) => {
+        const active = current === i;
+        return (
+          <li key={label} className={cx("flex items-start gap-3 rounded-xl border px-3.5 py-3", active ? "border-forest/40 bg-sage" : "border-forest/10 bg-white")} aria-current={active ? "true" : undefined}>
+            <span className="mt-0.5 flex w-[4.6rem] flex-none items-center gap-px" aria-hidden="true">
+              {SPICE_LABELS.map((name, n) => (
+                <Chilli key={name} className={cx("h-4 w-4", n <= i ? "text-chilli" : "text-forest/15")} />
+              ))}
+            </span>
+            <span className="min-w-0 text-sm leading-snug">
+              <span className="font-semibold text-forest">{label}</span>
+              {active && <span className="ml-2 rounded-chip bg-forest px-2 py-0.5 align-middle text-[0.62rem] font-bold uppercase tracking-[0.12em] text-gold">This dish</span>}
+              <span className="mt-0.5 block text-charcoal/75">{SPICE_DESCRIPTIONS[i]}</span>
+            </span>
+          </li>
+        );
+      })}
+    </ul>
   );
 }
 

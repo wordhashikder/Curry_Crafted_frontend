@@ -112,7 +112,14 @@ export const DIETARY: Record<string, { label: string; short: string }> = {
   "gluten-free": { label: "No gluten-containing ingredients", short: "NGCI" },
 };
 
-export const SPICE_LABELS = ["Mild", "Gentle Heat", "Medium", "Hot"];
+/** Spice scale. A product stores the index (0-3); the storefront shows it as 1-4 chillies. */
+export const SPICE_LABELS = ["Mild", "Medium", "Hot", "Extra Hot"];
+export const SPICE_DESCRIPTIONS = [
+  "Gentle flavour, very little heat, suitable for everyone",
+  "Balanced flavour with a subtle warm kick",
+  "Noticeable, satisfying spice heat",
+  "Intense heat, for spice lovers only",
+];
 
 export type Variant = { id: string; label: string; pricePence: number };
 
