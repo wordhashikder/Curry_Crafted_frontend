@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { PageHero, btn } from "@/components/ui";
 import { frozenRangeEnabled, getConfig } from "@/lib/config";
+import { getExtraFaqs } from "@/lib/faqs";
 import { formatPrice, formatPriceShort, hourLabel, listWeekdays } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
@@ -9,7 +10,7 @@ export const metadata: Metadata = { title: "FAQs" };
 
 export default async function FaqPage() {
   // frozenOn = the admin dashboard's Frozen range switch. Off: frozen answers are left out.
-  const [c, frozenOn] = await Promise.all([getConfig(), frozenRangeEnabled()]);
+  const [c, frozenOn, extra] = await Promise.all([getConfig(), frozenRangeEnabled(), getExtraFaqs()]);
   const { chilled, frozen } = c.delivery;
   const cs = c.chilledSchedule;
   const fs = c.frozenSchedule;
@@ -60,7 +61,9 @@ export default async function FaqPage() {
   ];
   const groups = allGroups
     .filter((g) => frozenOn || g.id !== "frozen")
-    .map((g) => ({ ...g, items: g.items.filter((item): item is [string, string] => item !== false) }));
+    .map((g) => ({ ...g, items: g.items.filter((item): item is [string, string] => item !== false), multiline: false }));
+  // Questions added in the admin dashboard (published ones only) follow the built-in groups.
+  if (extra.length) groups.push({ id: "more", title: "More questions", items: extra.map((f): [string, string] => [f.question, f.answer]), multiline: true });
 
   return (
     <>
@@ -78,13 +81,13 @@ export default async function FaqPage() {
             <section key={g.id} id={g.id} aria-labelledby={`${g.id}-h`} className="scroll-mt-28">
               <h2 id={`${g.id}-h`} className="display text-3xl text-forest">{g.title}</h2>
               <div className="mt-4 rounded-3xl bg-white px-5 shadow-[var(--shadow-card)] md:px-7">
-                {g.items.map(([q, a]) => (
-                  <details key={q} className="group border-b border-forest/10 last:border-0">
+                {g.items.map(([q, a], i) => (
+                  <details key={`${i}-${q}`} className="group border-b border-forest/10 last:border-0">
                     <summary className="flex min-h-16 items-center justify-between gap-4 py-4 font-semibold text-forest">
                       {q}
                       <span className="grid h-8 w-8 flex-none place-items-center rounded-md bg-sage text-xl leading-none transition-transform duration-300 group-open:rotate-45" aria-hidden="true">+</span>
                     </summary>
-                    <p className="pb-6 pr-10 text-sm leading-relaxed text-charcoal/85">{a}</p>
+                    <p className={`pb-6 pr-10 text-sm leading-relaxed text-charcoal/85${g.multiline ? " whitespace-pre-line" : ""}`}>{a}</p>
                   </details>
                 ))}
               </div>

@@ -12,7 +12,7 @@ export function ShopSkeleton() {
       </div>
 
       {/* Sticky search & category strip skeleton */}
-      <div className="sticky top-16 z-30 border-b border-forest/10 bg-cream/95 py-3 backdrop-blur-md">
+      <div className="sticky top-16 lg:top-20 z-30 border-b border-forest/10 bg-cream/95 py-3 backdrop-blur-md">
         <div className="container-x space-y-2.5">
           <div className="flex flex-wrap items-center gap-2 sm:gap-3">
             <div className="skeleton h-10 min-w-[12rem] flex-1 rounded-btn" />

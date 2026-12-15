@@ -48,7 +48,7 @@ export function FoodInformationPortal({
   return (
     <div>
       {/* Sticky section navigation bar */}
-      <nav aria-label="Food information sections" className="sticky top-16 z-30 border-b border-forest/15 bg-cream/95 backdrop-blur-md">
+      <nav aria-label="Food information sections" className="sticky top-16 lg:top-20 z-30 border-b border-forest/15 bg-cream/95 backdrop-blur-md">
         <div className="container-x flex items-center justify-between gap-4 py-3">
           <div className="no-scrollbar flex items-center gap-2 overflow-x-auto">
             {NAV_SECTIONS.map((sec) => (

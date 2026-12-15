@@ -361,7 +361,7 @@ export function Catalogue({
     <div ref={topRef} className="scroll-mt-20">
       <div className="print:hidden">
         {/* Compact Sticky Search + 8-Category Navigation Bar (sits cleanly below fixed/sticky Header at top-16) */}
-        <div className="sticky top-16 z-30 -mx-5 border-b border-forest/15 bg-cream/95 px-5 py-3 backdrop-blur-md sm:mx-0 sm:rounded-b-2xl sm:px-0">
+        <div className="sticky top-16 lg:top-20 z-30 -mx-5 border-b border-forest/15 bg-cream/95 px-5 py-3 backdrop-blur-md sm:mx-0 sm:rounded-b-2xl sm:px-0">
           {/* Row 1: Search, Mobile Filter Drawer trigger, Sort, Print PDF */}
           <div className="flex flex-wrap items-center gap-2 sm:gap-3">
             <div className="relative min-w-0 flex-1">

@@ -149,8 +149,10 @@ export function Header() {
   const [compact, setCompact] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
 
+  // The header never changes height while scrolling (that shifted the page under the pointer and made it flicker
+  // when scrolling back up). "compact" only swaps the logo size and shadow, with a dead band so it can't oscillate.
   useEffect(() => {
-    const onScroll = () => setCompact(window.scrollY > 24);
+    const onScroll = () => setCompact((was) => (was ? window.scrollY > 16 : window.scrollY > 56));
     const frame = window.requestAnimationFrame(onScroll);
     window.addEventListener("scroll", onScroll, { passive: true });
     return () => {
@@ -186,27 +188,30 @@ export function Header() {
   }
 
   return (
-    <header className={cx("on-dark sticky top-0 z-40 bg-forest text-cream transition-shadow duration-500", compact && "shadow-[0_10px_40px_-12px_rgba(0,0,0,0.6)]")}>
+    // Sticky with a negative top: only the delivery ribbon (2.5rem) scrolls out of view, leaving the navigation row
+    // pinned (4rem, or 5rem from lg up). The row has a fixed height with the logo centred in it, and nothing is resized
+    // on scroll, so the layout is stable at every scroll position.
+    <header className={cx("on-dark sticky top-[-2.5rem] z-40 bg-forest text-cream transition-shadow duration-500", compact && "shadow-[0_10px_40px_-12px_rgba(0,0,0,0.6)]")}>
       {/* Delivery ribbon */}
-      <div className={cx("overflow-hidden border-b border-cream/10 transition-[max-height,opacity] duration-500 ease-[var(--ease-expo)]", compact ? "max-h-0 opacity-0" : "max-h-12 opacity-100")}>
-        <div className="container-x flex h-10 items-center justify-between gap-4 text-[0.72rem] font-medium tracking-wide text-cream/80">
+      <div className="h-10 overflow-hidden border-b border-cream/10">
+        <div className="container-x flex h-full items-center justify-between gap-4 text-[0.72rem] font-medium tracking-wide text-cream/80">
           <p className="truncate">
             <span className="text-gold">Chilled</span> to selected postcodes
             {frozenOn && (
-              <>
+              <span className="hidden sm:inline">
                 {" "}
                 <span className="mx-1.5 text-cream/30">·</span> <span className="text-gold">Frozen</span> delivered UK-wide
-              </>
+              </span>
             )}
           </p>
-          <button type="button" onClick={() => requestPostcode()} tabIndex={compact ? -1 : 0} className="flex h-full flex-none items-center gap-1.5 font-semibold text-cream underline-offset-4 hover:text-gold hover:underline">
+          <button type="button" onClick={() => requestPostcode()} className="flex h-full flex-none items-center gap-1.5 font-semibold text-cream underline-offset-4 hover:text-gold hover:underline">
             <Icon name="pin" className="h-3.5 w-3.5 text-gold" />
             {postcode ? `Delivering to ${postcode.postcode}` : "Check your postcode"}
           </button>
         </div>
       </div>
 
-      <div className={cx("container-x flex items-center justify-between gap-3 transition-[height] lg:gap-6 duration-500 ease-[var(--ease-expo)]", compact ? "h-16" : "h-20")}>
+      <div className="container-x flex h-16 items-center justify-between gap-3 lg:h-20 lg:gap-6">
         <LogoLink className="min-w-0">
           <Logo compact={compact} />
         </LogoLink>

@@ -8,7 +8,7 @@ export function safeNext(next: string | undefined, fallback = "/account"): strin
 
 export function AuthShell({ eyebrow, title, intro, children, footer }: { eyebrow: string; title: ReactNode; intro: string; children: ReactNode; footer: ReactNode }) {
   return (
-    <section className="grid min-h-[calc(100dvh-7.5rem)] lg:grid-cols-2">
+    <section className="grid min-h-[calc(100dvh-7.5rem)] grid-rows-[auto_1fr] lg:grid-cols-2 lg:grid-rows-none">
       <div className="on-dark relative hidden overflow-hidden bg-[#0c2a14] text-cream lg:block">
         <Image src="/images/auth-customer.webp" alt="" fill sizes="50vw" quality={85} className="object-cover object-[left_bottom]" priority />
         {/* Darkens the top of the photo so the headline reads clearly; the dish below stays untouched. */}
@@ -27,7 +27,15 @@ export function AuthShell({ eyebrow, title, intro, children, footer }: { eyebrow
           </ul>
         </div>
       </div>
-      <div className="flex items-center justify-center px-5 py-12 md:px-10">
+      {/* Phones and tablets: the same artwork as a banner, with the form rising over its lower edge. */}
+      <div className="on-dark relative h-[min(21rem,56svh)] overflow-hidden bg-[#0c2a14] text-cream sm:h-[24rem] lg:hidden">
+        <Image src="/images/auth-customer.webp" alt="" fill sizes="100vw" quality={80} className="object-cover object-[left_bottom]" priority />
+        <div className="absolute inset-0 bg-gradient-to-b from-[#07140c]/90 via-[#07140c]/40 via-45% to-transparent to-70%" />
+        <p className="display relative max-w-[16rem] px-6 pt-8 text-[1.7rem] leading-tight sm:max-w-sm sm:px-10 sm:text-4xl">
+          A little more love in <em className="text-gold-metal">every order.</em>
+        </p>
+      </div>
+      <div className="relative z-10 -mt-7 flex items-start justify-center rounded-t-[1.75rem] bg-cream px-5 pb-12 pt-9 shadow-[0_-18px_40px_-22px_rgba(7,20,12,0.6)] md:px-10 lg:mt-0 lg:items-center lg:rounded-none lg:py-12 lg:shadow-none">
         <div className="w-full max-w-lg">
           <Eyebrow>{eyebrow}</Eyebrow>
           <h1 className="display mt-4 text-[clamp(2.2rem,5vw,3.4rem)] text-forest">{title}</h1>
