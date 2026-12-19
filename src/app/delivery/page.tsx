@@ -76,6 +76,7 @@ export default async function DeliveryPage() {
             <h2 id="schedule-heading" className="display text-3xl text-forest md:text-4xl">Delivery scheduling</h2>
             <div className="mt-5 space-y-4 text-base leading-relaxed text-charcoal/85">
               <p>At checkout you choose a delivery day and time slot for chilled meals. Slots that are fully booked, or whose order cut-off has passed, can&apos;t be selected.</p>
+              <p className="rounded-2xl bg-sage p-4 text-sm"><strong className="text-forest">Chilled on arrival.</strong> Heat at home, then enjoy.</p>
               {frozenOn && (
                 <>
                   <p>Frozen meals don&apos;t use time slots. You&apos;ll see the next dispatch day and an estimated delivery date before you pay.</p>

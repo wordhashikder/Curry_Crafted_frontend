@@ -15,7 +15,7 @@ import { JsonLd } from "@/components/json-ld";
 import { MobileBottomNav } from "@/components/mobile-bottom-nav";
 import { SiteSettingsProvider } from "@/components/site-settings";
 import { getSession } from "@/lib/auth";
-import { frozenRangeEnabled } from "@/lib/config";
+import { frozenRangeEnabled, getConfig } from "@/lib/config";
 import { SITE_NAME, SITE_URL } from "@/lib/site";
 import type { PostcodeResult, UserDTO } from "@/lib/types";
 
@@ -63,6 +63,15 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
     unstable_rethrow(err);
     console.error("layout settings lookup failed (showing Chilled only)", err);
   }
+  // Public phone and email for the footer. If the lookup fails the footer simply leaves the contact block out.
+  let contact: { email: string; phone: string } | null = null;
+  try {
+    const c = (await getConfig()).contact;
+    contact = { email: c.email, phone: c.phone };
+  } catch (err) {
+    unstable_rethrow(err);
+    console.error("layout contact lookup failed (footer shows no contact block)", err);
+  }
 
   return (
     <html lang="en-GB" data-scroll-behavior="smooth">
@@ -81,7 +90,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
           </a>
           <Header />
           <main id="main">{children}</main>
-          <Footer />
+          <Footer contact={contact} />
           <MobileBasketBar />
           <MobileBottomNav />
           <CartDrawer />

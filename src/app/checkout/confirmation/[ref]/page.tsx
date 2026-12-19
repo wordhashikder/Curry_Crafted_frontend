@@ -117,7 +117,7 @@ export default async function ConfirmationPage({ params }: { params: Promise<{ r
           <h2 className="display text-2xl text-forest">What happens next</h2>
           <ul className="space-y-3 text-sm leading-relaxed text-charcoal/85">
             <li className="flex gap-3"><Icon name="mail" className="mt-0.5 h-4 w-4 flex-none text-forest" /> Confirmation emails to {order.email} will be sent once the email service is connected. For now, this page is your receipt.</li>
-            <li className="flex gap-3"><Icon name="flame" className="mt-0.5 h-4 w-4 flex-none text-forest" /> {collecting ? "We cook your dishes to order, ready for your collection slot." : "We cook your dishes to order ahead of your delivery."}</li>
+            <li className="flex gap-3"><Icon name="flame" className="mt-0.5 h-4 w-4 flex-none text-forest" /> {collecting ? "We prepare your dishes, ready for your collection slot." : "We prepare your dishes ahead of your delivery."}</li>
             <li className="flex gap-3"><Icon name={collecting ? "pin" : "truck"} className="mt-0.5 h-4 w-4 flex-none text-forest" /> {collecting ? "Collect your food parcel at the time shown under collection information, and quote your order reference." : "Your meals arrive as shown under delivery information."}</li>
           </ul>
           {order.userId ? (

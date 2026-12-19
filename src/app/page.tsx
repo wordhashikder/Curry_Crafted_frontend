@@ -13,10 +13,18 @@ import { SchedulePreview } from "@/components/schedule";
 import { Eyebrow, Icon, RangeBadge, btn } from "@/components/ui";
 import { getBundles, getProducts } from "@/lib/catalog";
 import { frozenRangeEnabled, getConfig } from "@/lib/config";
+import { STANDARD_REHEATING } from "@/lib/reheating";
 import { getReviewFeed } from "@/lib/reviews-server";
 import { formatPrice, formatPriceShort, hourLabel, listWeekdays } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
+
+/** The kitchen's promises, in the client's own words (designer list, Dec 2026). The client confirmed "Never frozen" (the Frozen range is outside the launch scope). */
+const KITCHEN_PROMISES = [
+  { icon: "clock", text: "Cooked fresh in small batches, then rapidly blast chilled to 3°C within 90 minutes. Never frozen." },
+  { icon: "award", text: "Proudly using fresh British chicken & spring New Zealand lamb." },
+  { icon: "utensils", text: "Restaurant quality chilled curry — better than supermarket, easier than a takeaway." },
+];
 
 function Hero({ frozen }: { frozen: boolean }) {
   return (
@@ -26,7 +34,7 @@ function Hero({ frozen }: { frozen: boolean }) {
       <div className="container-x relative grid items-center gap-2 pb-28 pt-[calc(min(78vw,34rem)*0.82)] lg:min-h-[calc(100svh-7.5rem)] lg:pb-40 lg:pt-16 lg:grid-cols-12 lg:gap-6">
         <div className="relative z-10 lg:col-span-6">
           <div className="fade-up" style={{ "--i": -2 } as CSSProperties}>
-            <Eyebrow tone="light" className="eyebrow-fit">{frozen ? "Chilled & frozen, made to order ahead" : "Chilled, made to order ahead"}</Eyebrow>
+            <Eyebrow tone="light" className="eyebrow-fit">{frozen ? "Chilled & frozen, ordered ahead" : "Chilled, ordered ahead"}</Eyebrow>
           </div>
           <h1 className="display mt-5 text-[clamp(2.75rem,8.2vw,6.6rem)] leading-[0.96] text-cream">
             <span className="hero-line" style={{ "--i": 0 } as CSSProperties}>
@@ -39,9 +47,17 @@ function Hero({ frozen }: { frozen: boolean }) {
               <span className="italic text-gold-metal">You Are.</span>
             </span>
           </h1>
-          <p className="fade-up mt-7 max-w-xl text-base leading-relaxed text-cream/85 md:text-lg" style={{ "--i": 4 } as CSSProperties}>
-            {frozen ? "Discover handcrafted chilled meals and frozen favourites, prepared with care and delivered straight to your door." : "Discover handcrafted chilled meals, prepared with care and delivered straight to your door."}
+          <p className="fade-up mt-6 text-sm font-semibold uppercase tracking-[0.22em] text-gold md:text-base" style={{ "--i": 3 } as CSSProperties}>
+            Fresh Chilled Indian Curries
           </p>
+          <p className="fade-up mt-5 max-w-xl text-base leading-relaxed text-cream/85 md:text-lg" style={{ "--i": 4 } as CSSProperties}>
+            <strong className="font-semibold text-cream">Not a hot takeaway.</strong> Chef-crafted, fresh chilled curry — ordered ahead, delivered to you.
+          </p>
+          {frozen && (
+            <p className="fade-up mt-3 max-w-xl text-base leading-relaxed text-cream/75" style={{ "--i": 4 } as CSSProperties}>
+              Frozen favourites are here too, prepared with care and delivered straight to your door.
+            </p>
+          )}
           <div className="fade-up mt-9 flex flex-col gap-3 sm:flex-row" style={{ "--i": 5 } as CSSProperties}>
             <Link href="/chilled" className={btn("gold", "lg", "group")}>
               Shop Chilled Meals
@@ -213,7 +229,7 @@ export default async function HomePage() {
       <section className="container-x py-20 md:py-28" aria-labelledby="schedule-heading">
         <div className="grid items-start gap-12 lg:grid-cols-12">
           <Reveal className="lg:sticky lg:top-28 lg:col-span-5">
-            <SectionHeading eyebrow="Advance ordering" title={<span id="schedule-heading">Your Meals. Your Schedule.</span>} intro="Curry Crafted isn't a takeaway. Everything is cooked to order, so you plan ahead and we do the rest." />
+            <SectionHeading eyebrow="Advance ordering" title={<span id="schedule-heading">Your Meals. Your Schedule.</span>} intro="Order ahead, choose your day, and we do the rest." />
             <ol className="mt-8 space-y-5">
               {[
                 { title: "Choose your dishes", body: frozen ? "Mix chilled meals for this week with frozen favourites for later." : "Pick the chilled meals you want for the week ahead." },
@@ -225,6 +241,7 @@ export default async function HomePage() {
                   title: "Frozen arrives by courier",
                   body: `Frozen orders are dispatched ${listWeekdays(frozenSchedule.dispatchWeekdays)} and usually arrive ${frozenSchedule.transitDaysMin === frozenSchedule.transitDaysMax ? frozenSchedule.transitDaysMin : `${frozenSchedule.transitDaysMin}–${frozenSchedule.transitDaysMax}`} working day${frozenSchedule.transitDaysMax === 1 ? "" : "s"} later. No time slot needed.`,
                 },
+                { title: "Chilled on arrival", body: "Heat at home, then enjoy." },
               ]
                 .filter((step) => step !== false)
                 .map((step, i) => (
@@ -261,6 +278,34 @@ export default async function HomePage() {
         </div>
       </section>
 
+      {/* 6b. Reheating and shelf life: short, microwave and hob only (full guidance sits on each product page and the allergen page). */}
+      <section className="bg-sage py-16 md:py-20" aria-labelledby="reheating-heading">
+        <div className="container-x">
+          <Reveal>
+            <SectionHeading eyebrow="Heat at home" title={<span id="reheating-heading">Reheating</span>} />
+          </Reveal>
+          <Reveal delay={100} className="mt-8 grid gap-4 md:grid-cols-3">
+            {[
+              { icon: "clock", title: "Microwave", body: STANDARD_REHEATING.methods.find((m) => m.label === "Microwave")?.text },
+              { icon: "flame", title: "Hob", body: STANDARD_REHEATING.methods.find((m) => m.label === "Hob")?.text },
+              { icon: "drop", title: "Keep it chilled", body: "Keep refrigerated 0–5°C. Use by the date on your pack." },
+            ].map((c) => (
+              <div key={c.title} className="rounded-3xl bg-white p-6 shadow-[var(--shadow-card)]">
+                <span className="grid h-10 w-10 place-items-center rounded-full border border-gold-muted text-forest">
+                  <Icon name={c.icon} className="h-5 w-5" />
+                </span>
+                <h3 className="display mt-4 text-2xl text-forest">{c.title}</h3>
+                <p className="mt-2 text-sm leading-relaxed text-charcoal/80">{c.body}</p>
+              </div>
+            ))}
+          </Reveal>
+          <p className="mt-6 flex items-start gap-2.5 text-sm font-medium text-forest">
+            <Icon name="shield" className="mt-0.5 h-4 w-4 flex-none text-gold-deep" />
+            Check the meal is piping hot all the way through.
+          </p>
+        </div>
+      </section>
+
       {/* 7. Brand storytelling */}
       <section className="bg-cream-dark/60 py-20 md:py-28" aria-labelledby="story-heading">
         <div className="container-x">
@@ -271,8 +316,18 @@ export default async function HomePage() {
             <Reveal delay={100} className="flex flex-col justify-center lg:col-span-5 lg:pl-6">
               <SectionHeading eyebrow="Our kitchen" title={<span id="story-heading">Crafted with Care. Made for Everyday Living.</span>} />
               <p className="mt-6 text-base leading-relaxed text-charcoal/80 md:text-lg">
-                We cook the way you would if you had the time: whole spices toasted and ground, onions browned slowly, sauces left to reduce until they taste right. Then we chill or freeze each dish at its best, so it reaches your table tasting the way it left our pan.
+                We cook the way you would if you had the time: whole spices toasted and ground, onions browned slowly, sauces left to reduce until they taste right. Then we rapidly blast chill each dish at its best, so it reaches your table tasting the way it left our pan.
               </p>
+              <ul className="mt-6 space-y-3.5">
+                {KITCHEN_PROMISES.map((p) => (
+                  <li key={p.icon} className="flex items-start gap-3.5">
+                    <span className="grid h-9 w-9 flex-none place-items-center rounded-full border border-gold-muted bg-white/60 text-forest">
+                      <Icon name={p.icon} className="h-[1.1rem] w-[1.1rem]" />
+                    </span>
+                    <span className="pt-1 text-[0.95rem] leading-relaxed text-charcoal/85">{p.text}</span>
+                  </li>
+                ))}
+              </ul>
               <Link href="/our-story" className={btn("primary", "lg", "mt-8 self-start")}>
                 Read our story <Icon name="arrow-right" className="h-4 w-4" />
               </Link>

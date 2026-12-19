@@ -38,7 +38,7 @@ const CROSS_CONTAMINATION_STEPS = [
 const FOOD_SAFETY_STANDARDS = [
   { label: "Food Hygiene", value: "Registered UK food business operating to strict Food Standards Agency (FSA) guidelines." },
   { label: "Temperature Control", value: "Blast-chilled rapidly after cooking and stored between 0°C and 5°C (or -18°C for frozen)." },
-  { label: "Use-by Dates", value: "Clearly printed on every 500g pack based on shelf-life testing and safety margins." },
+  { label: "Use-by Dates", value: "Clearly printed on every pack based on shelf-life testing and safety margins." },
   { label: "Staff Training", value: "Kitchen team trained in Level 2 Food Safety & Hygiene and allergen management." },
   { label: "HACCP Systems", value: "Documented Hazard Analysis and Critical Control Points procedures across cooking, chilling, and packing." },
   { label: "Regular Inspections", value: "Routine internal temperature audits and Environmental Health Officer (EHO) inspections." },

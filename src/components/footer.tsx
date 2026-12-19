@@ -125,7 +125,13 @@ function NewsletterForm() {
   );
 }
 
-export function Footer() {
+/** A phone value only becomes a call link when it really holds a number ("To be confirmed" stays plain text and is not shown). */
+function phoneHref(phone: string): string | null {
+  const digits = phone.replace(/[^\d+]/g, "");
+  return digits.replace(/\D/g, "").length >= 6 ? `tel:${digits}` : null;
+}
+
+export function Footer({ contact = null }: { contact?: { email: string; phone: string } | null }) {
   const pathname = usePathname();
   const frozenOn = useFrozenRange();
   const year = new Date().getFullYear();
@@ -197,7 +203,40 @@ export function Footer() {
           </div>
         </div>
 
-        <div className="gold-rule mt-14 opacity-50" />
+        <div className="mt-12 grid gap-5 rounded-2xl border border-cream/15 bg-cream/[0.04] p-5 md:grid-cols-2 md:gap-8 md:p-6">
+          <p className="flex items-start gap-3 text-sm leading-relaxed text-cream/85">
+            <Icon name="shield" className="mt-0.5 h-5 w-5 flex-none text-gold" />
+            <span>
+              Allergens clearly listed on every dish. Please check before ordering — our kitchen handles all major allergens.{" "}
+              <Link href="/food-information" className="whitespace-nowrap font-semibold text-gold underline-offset-4 hover:underline">
+                Allergen information
+              </Link>
+            </span>
+          </p>
+          {contact && (contact.email || phoneHref(contact.phone)) && (
+            <div className="text-sm">
+              <p className="eyebrow text-gold">Order questions or allergens?</p>
+              <ul className="mt-3 flex flex-wrap gap-x-6 gap-y-2 text-cream/85">
+                {phoneHref(contact.phone) && (
+                  <li>
+                    <a href={phoneHref(contact.phone) ?? undefined} className="inline-flex items-center gap-2 py-1 underline-offset-4 hover:text-gold hover:underline">
+                      <Icon name="phone" className="h-4 w-4 text-gold" /> {contact.phone}
+                    </a>
+                  </li>
+                )}
+                {contact.email && (
+                  <li>
+                    <a href={`mailto:${contact.email}`} className="inline-flex items-center gap-2 py-1 underline-offset-4 hover:text-gold hover:underline">
+                      <Icon name="mail" className="h-4 w-4 text-gold" /> {contact.email}
+                    </a>
+                  </li>
+                )}
+              </ul>
+            </div>
+          )}
+        </div>
+
+        <div className="gold-rule mt-10 opacity-50" />
         <div className="mt-6 flex flex-col gap-4 text-xs text-cream/60 md:flex-row md:items-center md:justify-between">
           <p>© {year} Curry Crafted. All rights reserved.</p>
           <ul className="flex flex-wrap gap-x-5 gap-y-2">

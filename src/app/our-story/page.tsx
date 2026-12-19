@@ -40,7 +40,7 @@ export default async function OurStoryPage() {
         </Reveal>
         <Reveal delay={120} className="space-y-6 text-lg leading-relaxed text-charcoal/85 lg:col-span-6 lg:col-start-7">
           <p>The curries people remember are rarely quick. They take patience at the stove: time for spices to open up, for meat to soften, for a sauce to come together. That is exactly the time most of us don&apos;t have on a weeknight.</p>
-          <p>So we built a kitchen around doing that work in advance. You order ahead, we cook to order, and your meals arrive {frozenOn ? "chilled for the week or frozen for whenever" : "chilled for the week ahead"}. All that&apos;s left is a few minutes of heating and somewhere comfortable to sit.</p>
+          <p>So we built a kitchen around doing that work in advance. You order ahead, we prepare your meals in small batches, and they arrive {frozenOn ? "chilled for the week or frozen for whenever" : "chilled for the week ahead"}. All that&apos;s left is a few minutes of heating and somewhere comfortable to sit.</p>
           <p className="display text-3xl italic leading-snug text-forest">We&apos;re not a takeaway. We&apos;re the cooking you&apos;d do yourself, if you had the time.</p>
         </Reveal>
       </section>

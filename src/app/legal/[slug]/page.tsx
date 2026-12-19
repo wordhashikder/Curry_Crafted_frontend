@@ -34,7 +34,7 @@ const DOCS: Record<string, Doc> = {
     title: "Returns / Cancellation Policy",
     intro: "What to do if you need to change or cancel an order, or if something isn't right.",
     sections: [
-      { heading: "Cancelling or changing an order", body: ["Because our food is cooked to order, changes and cancellations can only be accepted before the order cut-off for your delivery. Contact us as soon as possible with your order reference."] },
+      { heading: "Cancelling or changing an order", body: ["Because every order is prepared specifically for your chosen day, changes and cancellations can only be accepted before the order cut-off for your delivery. Contact us as soon as possible with your order reference."] },
       { heading: "Perishable goods", body: ["Chilled and frozen foods are perishable, so they can't be returned once delivered. This doesn't affect your legal rights if a product is faulty or not as described."] },
       { heading: "If something isn't right", body: ["If an item is missing, damaged or not of the quality you expect, tell us as soon as possible after delivery, ideally with a photograph, and we'll put it right with a replacement, credit or refund as appropriate."] },
       { heading: "Refunds", body: ["Approved refunds are returned to the original payment method. Reward points redeemed on a refunded order are returned to your account."] },

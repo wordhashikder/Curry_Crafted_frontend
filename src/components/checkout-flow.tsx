@@ -582,7 +582,7 @@ export function CheckoutFlow({ stripeEnabled, guestCheckout, savedAddresses, pay
 
           {/* STEP 03 */}
           {step === 2 && collecting && (
-            <StepShell index={2} title="Collection time" intro="Choose when you'd like to collect. Everything is cooked to order, so we need a little notice.">
+            <StepShell index={2} title="Collection time" intro="Choose when you'd like to collect. Every order is prepared for your chosen slot, so we need a little notice.">
               <form onSubmit={submitSchedule} className="space-y-6">
                 {schedule.status === "loading" && <ScheduleSkeleton />}
                 {schedule.status === "error" && (

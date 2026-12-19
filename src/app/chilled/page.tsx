@@ -22,7 +22,7 @@ export default async function ChilledPage() {
         image="/images/collection-chilled.jpg"
         crumbs={[{ label: "Home", href: "/" }, { label: "Shop", href: "/shop" }, { label: "Chilled" }]}
         title={<>The Chilled <em className="text-gold-metal">Collection.</em></>}
-        intro="Cooked in small batches, blast chilled within minutes and delivered in our own refrigerated service. Ready to heat and eat in the days ahead."
+        intro="Cooked in small batches, rapidly blast chilled and delivered in our own refrigerated service. Ready to heat and eat in the days ahead."
         points={[
           { icon: "pin", text: "Delivered to selected postcodes only. Check yours below." },
           { icon: "calendar", text: `Deliveries ${listWeekdays(s.deliveryWeekdays)}, in a time slot you choose.` },

@@ -19,7 +19,7 @@ export default async function FaqPage() {
 
   const allGroups: { id: string; title: string; items: ([string, string] | false)[] }[] = [
     { id: "ordering", title: "Ordering", items: [
-      ["Is Curry Crafted a takeaway?", `No. We're a ${frozenOn ? "chilled and frozen" : "chilled"} food business. Everything is cooked to order ahead of time, so you place your order in advance and choose when it's delivered.`],
+      ["Is Curry Crafted a takeaway?", `No. We're a ${frozenOn ? "chilled and frozen" : "chilled"} food business. Our meals are prepared in small batches ahead of your delivery, so you place your order in advance and choose when it's delivered.`],
       ["Do I need an account to order?", c.guestCheckout ? "No, you can check out as a guest. Creating a free account lets you save addresses, reorder quickly and earn reward points." : "Yes, an account is needed so we can keep your order history and rewards in one place."],
       frozenOn && ["Can I order chilled and frozen together?", "Yes. They sit in the same basket but are grouped separately, because each range has its own minimum order, delivery charge and delivery method. They may arrive on different days."],
       ["Is there a minimum order?", frozenOn ? `Yes: ${formatPriceShort(chilled.minOrderPence)} for chilled and ${formatPriceShort(frozen.minOrderPence)} for frozen. Each minimum applies to that range on its own.` : `Yes: ${formatPriceShort(chilled.minOrderPence)}.`],
