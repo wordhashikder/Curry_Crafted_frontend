@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { AllergenNotice } from "@/components/allergen-notice";
 import { ReheatingInstructions } from "@/components/reheating";
 import { Icon, PageHero } from "@/components/ui";
-import { getConfig } from "@/lib/config";
+import { frozenRangeEnabled, getConfig } from "@/lib/config";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = {
@@ -35,9 +36,9 @@ const CROSS_CONTAMINATION_STEPS = [
   "Clear labelling and colour-coded kitchen utensils to minimise transfer risk.",
 ];
 
-const FOOD_SAFETY_STANDARDS = [
+const foodSafetyStandards = (frozenOn: boolean) => [
   { label: "Food Hygiene", value: "Registered UK food business operating to strict Food Standards Agency (FSA) guidelines." },
-  { label: "Temperature Control", value: "Blast-chilled rapidly after cooking and stored between 0°C and 5°C (or -18°C for frozen)." },
+  { label: "Temperature Control", value: `Blast-chilled rapidly after cooking and stored between 0°C and 5°C${frozenOn ? " (or at -18°C for frozen)" : ""}.` },
   { label: "Use-by Dates", value: "Clearly printed on every pack based on shelf-life testing and safety margins." },
   { label: "Staff Training", value: "Kitchen team trained in Level 2 Food Safety & Hygiene and allergen management." },
   { label: "HACCP Systems", value: "Documented Hazard Analysis and Critical Control Points procedures across cooking, chilling, and packing." },
@@ -45,7 +46,8 @@ const FOOD_SAFETY_STANDARDS = [
 ];
 
 export default async function AllergensPage() {
-  const config = await getConfig();
+  const [config, frozenOn] = await Promise.all([getConfig(), frozenRangeEnabled()]);
+  const FOOD_SAFETY_STANDARDS = foodSafetyStandards(frozenOn);
 
   return (
     <>
@@ -77,7 +79,7 @@ export default async function AllergensPage() {
             <Icon name="alert" className="h-4 w-4" /> Important: Please Read Before Ordering
           </p>
           <p className="mt-2 text-sm leading-relaxed text-forest/90">
-            If you have a food allergy or intolerance, please contact us before placing an order. While we take every precaution, our kitchen handles all 14 major UK allergens and cross-contamination may occur.
+            <AllergenNotice />
           </p>
         </section>
 
@@ -105,14 +107,14 @@ export default async function AllergensPage() {
           <p className="mt-2 text-sm text-charcoal/75">Every Curry Crafted dish carries clear allergen information:</p>
           <ul className="mt-4 space-y-2.5 text-sm leading-relaxed text-charcoal/85">
             <li>
-              <strong className="text-forest">On packaging:</strong> All allergens are highlighted in <strong>BOLD</strong> within the full ingredients list on every 500g pack.
+              <strong className="text-forest">On packaging:</strong> All allergens are highlighted in <strong>BOLD</strong> within the full ingredients list on every pack.
             </li>
             <li>
               <strong className="text-forest">Online before you order:</strong> Every product page and our{" "}
               <Link href="/food-information" className="font-semibold text-forest underline underline-offset-4">
                 Food Information guide
               </Link>{" "}
-              displays our general 14-allergen food safety notice and contact details.
+              show our general allergen notice and contact details.
             </li>
             <li>
               <strong className="text-forest">On request:</strong> Contact our kitchen team at any time for detailed ingredient or supplier declarations.
@@ -128,7 +130,7 @@ export default async function AllergensPage() {
           <h2 id="cross-heading" className="display text-3xl text-forest">
             Cross-Contamination Risks
           </h2>
-          <p className="mt-2 text-sm text-charcoal/75">Our kitchen handles all 14 major allergens and trace cross-contamination may occur. We take the following precautions:</p>
+          <p className="mt-2 text-sm text-charcoal/75">Cross-contamination can occur in a kitchen that handles all major allergens. We take the following precautions:</p>
           <ul className="mt-4 space-y-2.5 text-sm text-charcoal/85">
             {CROSS_CONTAMINATION_STEPS.map((step) => (
               <li key={step} className="flex items-start gap-2.5">
@@ -138,7 +140,7 @@ export default async function AllergensPage() {
             ))}
           </ul>
           <div className="mt-5 rounded-2xl border border-danger/30 bg-danger-soft p-4 text-sm leading-relaxed text-charcoal/90">
-            <strong className="text-danger">Warning:</strong> Despite these measures, we cannot guarantee a completely allergen-free environment. If you have a severe allergy (e.g., anaphylaxis risk), please consider this carefully before ordering.
+            <strong className="text-danger">Warning:</strong> If you have a severe allergy (for example, a risk of anaphylaxis), please consider this carefully and contact us before ordering.
           </div>
         </section>
 
@@ -203,20 +205,19 @@ export default async function AllergensPage() {
               </p>
               <ul className="mt-3 space-y-2 text-sm text-charcoal/85">
                 <li>• Keep refrigerated at 0–5°C immediately after delivery.</li>
-                <li>• Do not freeze unless stated on the pack; freeze on day of delivery only.</li>
                 <li>• Store away from raw meat and keep sealed until ready to eat.</li>
-                <li>• Consume by the printed use-by date (and within 24 hours once opened).</li>
+                <li>• Follow the use-by date printed on the pack.</li>
               </ul>
             </div>
             <div className="rounded-2xl border border-forest/10 bg-sage/60 p-5">
               <p className="flex items-center gap-2 font-semibold text-forest">
                 <Icon name="flame" className="h-4 w-4" /> Reheating
               </p>
-              <ReheatingInstructions className="mt-3" />
+              <ReheatingInstructions className="mt-3" withSides />
             </div>
           </div>
           <div className="mt-5 rounded-2xl border border-gold-muted bg-gold/15 p-4 text-sm text-forest">
-            <strong>Safety Warning:</strong> Always check food is piping hot throughout (at least 75°C) before serving.
+            <strong>Safety Warning:</strong> Heat to at least 75°C throughout, allow to stand, and do not reheat more than once.
           </div>
         </section>
 

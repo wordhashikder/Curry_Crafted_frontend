@@ -1,16 +1,18 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { AllergenNotice } from "@/components/allergen-notice";
 import { SectionHeading } from "@/components/blocks";
 import { JsonLd } from "@/components/json-ld";
 import { ProductCard } from "@/components/product-card";
 import { BoughtTogether, Gallery, PurchasePanel } from "@/components/product-detail";
-import { ReheatingInstructions } from "@/components/reheating";
+import { HeatingNote, ReheatingInstructions } from "@/components/reheating";
 import { Breadcrumbs, DietaryTags, Icon, RangeBadge, SpiceGuide, SpiceLevel } from "@/components/ui";
 import { parseReheating } from "@/lib/reheating";
 import { getProductBySlug, getProducts } from "@/lib/catalog";
+import { frozenRangeEnabled } from "@/lib/config";
 import { SITE_URL } from "@/lib/site";
-import { DESSERT_CATEGORY, DRINK_CATEGORY, MAIN_CATEGORIES, categoryLabel, rangeLabel } from "@/lib/types";
+import { DESSERT_CATEGORY, DRINK_CATEGORY, MAIN_CATEGORIES, categoryLabel, rangeLabel, visibleRange } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 
@@ -18,8 +20,8 @@ type Props = { params: Promise<{ slug: string }>; searchParams?: Promise<{ colle
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params;
-  const product = await getProductBySlug(slug);
-  return product ? { title: `${product.name} (${rangeLabel(product.range)})`, description: product.shortDescription } : { title: "Dish not found" };
+  const [product, frozenOn] = await Promise.all([getProductBySlug(slug), frozenRangeEnabled()]);
+  return product ? { title: `${product.name} (${rangeLabel(visibleRange(product.range, frozenOn))})`, description: product.shortDescription } : { title: "Dish not found" };
 }
 
 function Panel({ title, icon, open = false, children }: { title: string; icon: string; open?: boolean; children: React.ReactNode }) {
@@ -39,8 +41,9 @@ function Panel({ title, icon, open = false, children }: { title: string; icon: s
 export default async function ProductPage({ params, searchParams }: Props) {
   const { slug } = await params;
   const collect = (await searchParams)?.collect === "1"; // arrived from Click & Collect: same dish, collection basket
-  const [product, all] = await Promise.all([getProductBySlug(slug), getProducts()]);
+  const [product, all, frozenOn] = await Promise.all([getProductBySlug(slug), getProducts(), frozenRangeEnabled()]);
   if (!product) notFound();
+  const shownRange = visibleRange(product.range, frozenOn); // Chilled only while the Frozen range is switched off
 
   // Desserts only suggest other desserts, drinks only suggest other drinks, and neither shows up as suggestions on the other dishes.
   const sameRange = all.filter(
@@ -61,8 +64,12 @@ export default async function ProductPage({ params, searchParams }: Props) {
   const pickedRelated = picked(product.related ?? []);
   const related = [...pickedRelated, ...autoRelated.filter((p) => !pickedRelated.some((r) => r.id === p.id))].slice(0, 4);
   const chilled = product.range !== "frozen";
+  // Desserts keep their own (frozen) storage and serving text, so their panels are not headed "Chilled".
+  const dessert = product.category === "desserts";
   const showSpice = product.category !== DESSERT_CATEGORY && product.category !== DRINK_CATEGORY;
   const reheating = parseReheating(product.preparation);
+  // The food-safety note goes with the heating steps of chilled hot food; desserts and cold accompaniments keep their own text.
+  const showHeatingNote = chilled && product.category === "sides";
   const packSize = product.packSize || product.variants[0]?.label || "";
 
   const productLd = {
@@ -89,7 +96,7 @@ export default async function ProductPage({ params, searchParams }: Props) {
           items={[
             { label: "Home", href: "/" },
             { label: "Shop", href: "/shop" },
-            { label: rangeLabel(product.range), href: product.range === "frozen" ? "/frozen" : "/chilled" },
+            { label: rangeLabel(shownRange), href: product.range === "frozen" ? "/frozen" : "/chilled" },
             { label: product.name },
           ]}
         />
@@ -100,7 +107,7 @@ export default async function ProductPage({ params, searchParams }: Props) {
 
         <div>
           <div className="flex flex-wrap items-center gap-3">
-            <RangeBadge range={product.range} />
+            <RangeBadge range={shownRange} />
             {product.bestseller && (
               <span className="inline-flex items-center gap-1.5 rounded-chip bg-gold px-3 py-1.5 text-[0.66rem] font-bold uppercase tracking-[0.14em] text-forest ring-1 ring-gold-muted">
                 <Icon name="star" className="h-3 w-3" /> Bestseller
@@ -134,11 +141,7 @@ export default async function ProductPage({ params, searchParams }: Props) {
               <Icon name="alert" className="h-4 w-4" /> Allergen information
             </p>
             <p className="mt-1.5 text-sm leading-relaxed text-charcoal/85">
-              Allergens are listed on every pack. Our kitchen handles all 14 major UK allergens, so we can&apos;t guarantee any dish is free from them. If you have a food allergy or intolerance, please{" "}
-              <Link href="/contact" className="font-semibold text-forest underline underline-offset-4">
-                contact us
-              </Link>{" "}
-              before ordering.
+              <AllergenNotice />
             </p>
             <div className="mt-2.5 flex flex-wrap gap-x-5 gap-y-1 text-xs font-semibold text-forest">
               <Link href="/allergens" className="underline underline-offset-4">
@@ -166,15 +169,20 @@ export default async function ProductPage({ params, searchParams }: Props) {
               </Panel>
             )}
             {product.storage && (
-              <Panel title={chilled ? "Chilled storage" : "Frozen storage"} icon={chilled ? "drop" : "snowflake"}>
+              <Panel title={dessert ? "Storage" : chilled ? "Chilled storage" : "Frozen storage"} icon={chilled && !dessert ? "drop" : "snowflake"}>
                 <p className="text-sm leading-relaxed text-charcoal/85">{product.storage}</p>
               </Panel>
             )}
             {/* Drinks have no heating steps, so the panel is left out when there are none. */}
             {product.preparation.length > 0 && (
-              <Panel title={chilled ? "Heating instructions" : "Preparation & cooking instructions"} icon="flame" open={Boolean(reheating)}>
+              <Panel title={dessert ? "Serving instructions" : chilled ? "Heating instructions" : "Preparation & cooking instructions"} icon="flame" open={Boolean(reheating)}>
                 {reheating ? (
                   <ReheatingInstructions reheating={reheating} />
+                ) : showHeatingNote ? (
+                  <>
+                    <HeatingNote className="mb-3" />
+                    <p className="text-sm leading-relaxed text-charcoal/85">{product.preparation.join(" ")}</p>
+                  </>
                 ) : (
                   <ol className="space-y-2 text-sm leading-relaxed text-charcoal/85">
                     {product.preparation.map((step, i) => (

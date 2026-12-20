@@ -371,6 +371,14 @@ export function formatPriceShort(pence: number): string {
   return pence % 100 === 0 ? `£${pence / 100}` : formatPrice(pence);
 }
 
+/**
+ * The range a product is shown under. A product saved as "both" is a Chilled & Frozen product, but while the Frozen range is
+ * switched off in the admin dashboard the website is Chilled only, so it is shown as Chilled. The saved value is untouched.
+ */
+export function visibleRange(range: ProductRange, frozenOn: boolean): ProductRange {
+  return !frozenOn && range === "both" ? "chilled" : range;
+}
+
 export function rangeLabel(range: ProductRange): string {
   return range === "both" ? "Chilled & Frozen" : range === "chilled" ? "Chilled" : "Frozen";
 }

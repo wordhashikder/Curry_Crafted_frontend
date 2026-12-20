@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { LogoLink } from "./client-ui";
 import { useFrozenRange } from "./site-settings";
+import { ALLERGEN_SHORT } from "@/lib/allergen-copy";
 import { Icon, Logo, cx } from "./ui";
 
 const COLUMNS = [
@@ -207,7 +208,7 @@ export function Footer({ contact = null }: { contact?: { email: string; phone: s
           <p className="flex items-start gap-3 text-sm leading-relaxed text-cream/85">
             <Icon name="shield" className="mt-0.5 h-5 w-5 flex-none text-gold" />
             <span>
-              Allergens clearly listed on every dish. Please check before ordering — our kitchen handles all major allergens.{" "}
+              {ALLERGEN_SHORT}{" "}
               <Link href="/food-information" className="whitespace-nowrap font-semibold text-gold underline-offset-4 hover:underline">
                 Allergen information
               </Link>

@@ -68,7 +68,7 @@ export default async function OurStoryPage() {
             <SectionHeading eyebrow="Ingredients" title="It starts with what goes in the pan." />
             <p className="mt-6 text-lg leading-relaxed text-charcoal/85">Ripe tomatoes, fresh ginger and garlic, bunches of coriander, and whole spices that we toast and grind ourselves. Good ingredients treated simply and given time: that is the whole recipe.</p>
             <ul className="mt-8 space-y-4">
-              {["Whole spices, toasted and ground in our kitchen", "Fresh aromatics prepared every morning", "Full ingredient and allergen details on every product page"].map((t) => (
+              {["Whole spices, toasted and ground in our kitchen", "Fresh aromatics prepared every morning", "Allergen information listed on every pack"].map((t) => (
                 <li key={t} className="flex items-start gap-3 text-base text-charcoal/85">
                   <span className="mt-0.5 grid h-6 w-6 flex-none place-items-center rounded-full bg-forest text-gold"><Icon name="check" className="h-3.5 w-3.5" /></span>{t}
                 </li>

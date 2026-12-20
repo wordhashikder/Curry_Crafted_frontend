@@ -160,7 +160,7 @@ export function BundleBuilder({ bundles, products, initialSlug, initialRange }: 
     const turningOn = !activeAddons[ad.id];
     setActiveAddons((prev) => ({ ...prev, [ad.id]: turningOn }));
     if (turningOn) {
-      // Single-option add-ons (e.g. Chicken Pakora, Sheek Kebabs) auto-select immediately.
+      // Single-option add-ons (e.g. Chicken Pakora, Seekh Kebabs) auto-select immediately.
       const avail = ad.options.filter((o) => o.available);
       if (avail.length === 1) {
         setAddonPicks((prev) => ({ ...prev, [ad.id]: { [avail[0].productId]: ad.requiredQty } }));

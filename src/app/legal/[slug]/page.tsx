@@ -2,12 +2,15 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { PageHero, SampleNote } from "@/components/ui";
+import { ALLERGEN_LONG } from "@/lib/allergen-copy";
+import { frozenRangeEnabled } from "@/lib/config";
 
 export const dynamic = "force-dynamic";
 
 type Doc = { title: string; intro: string; sections: { heading: string; body: string[] }[] };
 
-const DOCS: Record<string, Doc> = {
+/** The policy text. While the Frozen range is switched off in the admin dashboard, frozen wording is left out. */
+const docs = (frozenOn: boolean): Record<string, Doc> => ({
   privacy: {
     title: "Privacy Policy",
     intro: "How Curry Crafted collects, uses and protects your personal information.",
@@ -25,8 +28,10 @@ const DOCS: Record<string, Doc> = {
     sections: [
       { heading: "Ordering", body: ["Orders are placed in advance through this website. Your order is confirmed once payment has been received and you see an order confirmation with a reference number.", "Each range has a minimum order value, shown in your basket before checkout."] },
       { heading: "Prices and payment", body: ["Prices are shown in pounds sterling. The price you pay is the price confirmed at checkout, together with any delivery charges shown before payment."] },
-      { heading: "Delivery", body: ["Chilled products are delivered only to postcodes within our chilled delivery area. Frozen products are delivered within the UK subject to courier coverage. Delivery dates for frozen products are estimates.", "Chilled and frozen products are fulfilled separately and may arrive on different days."] },
-      { heading: "Food information", body: ["Ingredient and allergen information is provided on each product page and on the product label. Please read it before ordering and again when your order arrives."] },
+      { heading: "Delivery", body: frozenOn
+        ? ["Chilled products are delivered only to postcodes within our chilled delivery area. Frozen products are delivered within the UK subject to courier coverage. Delivery dates for frozen products are estimates.", "Chilled and frozen products are fulfilled separately and may arrive on different days."]
+        : ["Chilled products are delivered only to postcodes within our chilled delivery area."] },
+      { heading: "Food information", body: [ALLERGEN_LONG, "Please check the pack again when your order arrives."] },
       { heading: "Rewards and referrals", body: ["Reward points and referral rewards are issued according to the programme rules shown in your account, have no cash value, and may be changed or withdrawn with notice."] },
     ],
   },
@@ -35,7 +40,7 @@ const DOCS: Record<string, Doc> = {
     intro: "What to do if you need to change or cancel an order, or if something isn't right.",
     sections: [
       { heading: "Cancelling or changing an order", body: ["Because every order is prepared specifically for your chosen day, changes and cancellations can only be accepted before the order cut-off for your delivery. Contact us as soon as possible with your order reference."] },
-      { heading: "Perishable goods", body: ["Chilled and frozen foods are perishable, so they can't be returned once delivered. This doesn't affect your legal rights if a product is faulty or not as described."] },
+      { heading: "Perishable goods", body: [`${frozenOn ? "Chilled and frozen foods are perishable, so they" : "Chilled food is perishable, so it"} can't be returned once delivered. This doesn't affect your legal rights if a product is faulty or not as described.`] },
       { heading: "If something isn't right", body: ["If an item is missing, damaged or not of the quality you expect, tell us as soon as possible after delivery, ideally with a photograph, and we'll put it right with a replacement, credit or refund as appropriate."] },
       { heading: "Refunds", body: ["Approved refunds are returned to the original payment method. Reward points redeemed on a refunded order are returned to your account."] },
     ],
@@ -50,7 +55,7 @@ const DOCS: Record<string, Doc> = {
       { heading: "Managing cookies", body: ["You can clear or block cookies in your browser settings. If you block essential cookies, signing in and checkout won't work."] },
     ],
   },
-};
+});
 
 // Hero backdrop per policy page. Pages without an entry keep the plain hero.
 const HERO: Record<string, { src: string; position: string; mobilePosition: string; scene: true, narrow: true }> = {
@@ -64,11 +69,12 @@ type Props = { params: Promise<{ slug: string }> };
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params;
-  return { title: DOCS[slug]?.title ?? "Not found" };
+  return { title: docs(false)[slug]?.title ?? "Not found" };
 }
 
 export default async function LegalPage({ params }: Props) {
   const { slug } = await params;
+  const DOCS = docs(await frozenRangeEnabled());
   const doc = DOCS[slug];
   if (!doc) notFound();
   return (

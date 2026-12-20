@@ -43,7 +43,7 @@ export function MenuCategories({ products, frozenRange = true }: { products: Pro
         <Reveal>
           <Eyebrow tone="light">Menu</Eyebrow>
           <h2 id="menu-categories-heading" className="display mt-4 text-[clamp(2.1rem,4.6vw,3.75rem)] text-cream">
-            Enjoy your favorite dishes.
+            Enjoy your favourite dishes.
           </h2>
           <p className="mt-3 max-w-4xl text-sm leading-relaxed text-gold-soft/85 md:text-[0.95rem]">
             {frozenRange

@@ -3,7 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { formatPrice, type ProductDTO } from "@/lib/types";
+import { formatPrice, visibleRange, type ProductDTO } from "@/lib/types";
 import { QuantitySelector } from "./client-ui";
 import { AddButton } from "./product-card";
 import { useFrozenRange } from "./site-settings";
@@ -340,7 +340,7 @@ export function BoughtTogether({ product, companions, collect = false }: { produ
           })}
         </ul>
         <div className="rounded-2xl bg-forest p-6 text-cream">
-          <RangeBadge range={product.range} size="sm" />
+          <RangeBadge range={visibleRange(product.range, frozenOn)} size="sm" />
           <p className="mt-4 text-sm text-cream/75">
             Total for {chosen.length} item{chosen.length === 1 ? "" : "s"}
           </p>

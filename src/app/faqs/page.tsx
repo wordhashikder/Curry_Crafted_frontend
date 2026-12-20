@@ -54,9 +54,9 @@ export default async function FaqPage() {
       ["When do I get my referral reward?", "As soon as your friend's qualifying order has been paid for. Registration on its own doesn't earn a reward."],
     ]},
     { id: "storage", title: "Product storage", items: [
-      ["How long do chilled meals keep?", "Keep them in the fridge at 5°C or below and eat by the use-by date on the pack. Most chilled dishes can be frozen at home on the day of delivery."],
+      ["How long do chilled meals keep?", "Keep refrigerated at 0–5°C and follow the use-by date."],
       frozenOn && ["How should I store frozen meals?", "Put them straight in the freezer at -18°C or below. If a meal has defrosted, keep it in the fridge, eat within 24 hours and don't refreeze."],
-      ["Where do I find heating instructions?", "On every product page and on the pack. Always check food is piping hot throughout before serving."],
+      ["Where do I find heating instructions?", "On every product page and on the pack. Heat until piping hot throughout (at least 75°C), allow to stand, and do not reheat more than once."],
     ]},
   ];
   const groups = allGroups

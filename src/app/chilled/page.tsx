@@ -60,10 +60,10 @@ export default async function ChilledPage() {
           <h2 id="chilled-info" className="display text-3xl text-forest md:text-4xl">Good to know about chilled</h2>
           <div className="mt-8 grid gap-5 md:grid-cols-3">
             <InfoCard icon="drop" title="Storage">
-              <p>Keep refrigerated at 5°C or below and enjoy by the use-by date on each pack. Most dishes can be frozen at home on the day of delivery.</p>
+              <p>Keep refrigerated at 0–5°C and follow the use-by date on each pack.</p>
             </InfoCard>
             <InfoCard icon="flame" title="Preparation">
-              <p>Heat in the microwave, oven or on the hob in minutes. Full instructions are on every product page and on the pack.</p>
+              <p>Heat in the microwave or in a pan in minutes. Full instructions are on every product page and on the pack.</p>
             </InfoCard>
             <InfoCard icon="truck" title="Delivery">
               <p>

@@ -1,5 +1,7 @@
 "use client";
 
+import { useFrozenRange } from "@/components/site-settings";
+import { ALLERGEN_LONG } from "@/lib/allergen-copy";
 import {
   DESSERT_CATEGORY,
   DIETARY,
@@ -47,6 +49,7 @@ export function groupMenuForPrint(products: ProductDTO[]): MenuSection[] {
 
 export function PrintableMenu({ products }: { products: ProductDTO[] }) {
   const sections = groupMenuForPrint(products);
+  const frozenOn = useFrozenRange();
 
   return (
     <div className="print-menu-sheet hidden print:block" aria-hidden="true">
@@ -72,7 +75,7 @@ export function PrintableMenu({ products }: { products: ProductDTO[] }) {
       <section className="mt-4 rounded-lg border border-[#0f2418]/25 bg-[#f4f7f4] px-4 py-3 text-[11px] leading-relaxed text-[#1f2923]">
         <p className="font-bold uppercase tracking-wider text-[#0f2418]">Allergen Information — Please Read Before Ordering</p>
         <p className="mt-1">
-          Allergens are listed in <strong>BOLD</strong> on every pack. Our kitchen handles all 14 major UK allergens (Celery, Cereals containing gluten, Crustaceans, Eggs, Fish, Lupin, Milk, Molluscs, Mustard, Tree nuts, Peanuts, Sesame, Soya, Sulphites), so we cannot guarantee any dish is completely free from traces. If you have a food allergy or intolerance, please contact us before ordering.
+          {ALLERGEN_LONG} See our full allergen guide at currycrafted.co.uk/allergens.
         </p>
       </section>
 
@@ -119,7 +122,7 @@ export function PrintableMenu({ products }: { products: ProductDTO[] }) {
       {/* Print footer */}
       <footer className="mt-6 break-inside-avoid border-t border-[#0f2418]/20 pt-3 text-[10px] text-[#4b5951]">
         <p>
-          <strong>Food Safety &amp; Reheating:</strong> Keep refrigerated at 0–5°C (or frozen at -18°C for frozen packs). Always reheat until piping hot (75°C+) throughout, stir halfway, and do not reheat more than once. Always check the physical pack label for the latest allergen and ingredient information.
+          <strong>Food Safety &amp; Reheating:</strong> Keep refrigerated at 0–5°C{frozenOn ? " (or frozen at -18°C for frozen packs)" : ""}. Follow the use-by date. Always reheat until piping hot (75°C or above) throughout, stir halfway where applicable, allow to stand, and do not reheat more than once. Always check the physical pack label for the latest allergen and ingredient information.
         </p>
       </footer>
     </div>

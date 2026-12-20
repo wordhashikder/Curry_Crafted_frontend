@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useMemo } from "react";
+import { AllergenNotice } from "@/components/allergen-notice";
 import { ReheatingInstructions } from "@/components/reheating";
 import { Icon, cx } from "@/components/ui";
 import { DESSERT_CATEGORY, DRINK_CATEGORY, formatPrice, vegClass, type ProductDTO } from "@/lib/types";
@@ -11,23 +12,6 @@ const NAV_SECTIONS = [
   { id: "dietary-information", label: "Dietary Information" },
   { id: "storage-preparation", label: "Storage & Preparation" },
 ] as const;
-
-const FOURTEEN_ALLERGENS = [
-  "Cereals containing gluten",
-  "Crustaceans",
-  "Eggs",
-  "Fish",
-  "Peanuts",
-  "Soybeans (soya)",
-  "Milk",
-  "Tree nuts",
-  "Celery",
-  "Mustard",
-  "Sesame seeds",
-  "Sulphur dioxide & sulphites",
-  "Lupin",
-  "Molluscs",
-];
 
 export function FoodInformationPortal({
   products,
@@ -84,11 +68,7 @@ export function FoodInformationPortal({
                   Allergen Information
                 </h2>
                 <p className="mt-2 max-w-3xl text-sm leading-relaxed text-charcoal/85">
-                  Allergens are listed in <strong>BOLD</strong> on every physical pack label. While we take every precaution, our kitchen handles all <strong>14 major UK allergens</strong> and cross-contamination may occur, so we cannot guarantee any dish is completely free from them. If you have a food allergy or intolerance, please{" "}
-                  <Link href="/contact" className="font-semibold text-forest underline underline-offset-4">
-                    contact us
-                  </Link>{" "}
-                  ({contactEmail}) before ordering.
+                  <AllergenNotice /> You can also email us at <strong className="text-forest">{contactEmail}</strong>.
                 </p>
               </div>
             </div>
@@ -100,15 +80,10 @@ export function FoodInformationPortal({
             </Link>
           </div>
 
-          <div className="mt-6 border-t border-forest/10 pt-6">
-            <h3 className="text-xs font-bold uppercase tracking-[0.14em] text-forest/70">The 14 Major UK Allergens Handled in Our Kitchen</h3>
-            <ol className="mt-3 grid grid-cols-2 gap-2 text-xs text-charcoal/85 sm:grid-cols-3 lg:grid-cols-4">
-              {FOURTEEN_ALLERGENS.map((item, idx) => (
-                <li key={item} className="rounded-xl bg-sage/60 px-3 py-2">
-                  <span className="font-bold text-forest">{idx + 1}.</span> {item}
-                </li>
-              ))}
-            </ol>
+          <div className="mt-6 border-t border-forest/10 pt-5">
+            <Link href="/allergens#fourteen-heading" className="inline-flex items-center gap-1.5 text-sm font-semibold text-forest underline underline-offset-4">
+              See the full list of the 14 major allergens <Icon name="arrow-right" className="h-3.5 w-3.5" />
+            </Link>
           </div>
         </section>
 
@@ -204,8 +179,7 @@ export function FoodInformationPortal({
               <ul className="mt-3 space-y-2 text-sm leading-relaxed text-charcoal/80">
                 <li className="flex gap-2.5"><span className="text-forest">•</span> Keep refrigerated between 0°C and 5°C as soon as your order arrives.</li>
                 <li className="flex gap-2.5"><span className="text-forest">•</span> Keep packs sealed until ready to eat and store away from raw meat.</li>
-                <li className="flex gap-2.5"><span className="text-forest">•</span> Enjoy by the use-by date on the pack; once opened, consume within 24 hours.</li>
-                <li className="flex gap-2.5"><span className="text-forest">•</span> Suitable for home freezing on the day of delivery — use within 1 month and defrost fully in the fridge before reheating.</li>
+                <li className="flex gap-2.5"><span className="text-forest">•</span> Follow the use-by date on the pack.</li>
               </ul>
             </div>
 
@@ -214,7 +188,7 @@ export function FoodInformationPortal({
                 <Icon name="flame" className="h-5 w-5" />
               </span>
               <h3 className="display mt-5 text-2xl text-forest">Heating &amp; Reheating</h3>
-              <ReheatingInstructions className="mt-4" />
+              <ReheatingInstructions className="mt-4" withSides />
             </div>
 
             {frozenOn && (
@@ -234,7 +208,7 @@ export function FoodInformationPortal({
 
           <div className="mt-6 flex flex-col gap-4 rounded-2xl border border-gold-muted/50 bg-forest p-5 text-cream sm:flex-row sm:items-center sm:justify-between">
             <p className="text-sm leading-relaxed">
-              <strong className="text-gold">Safety Warning:</strong> Always ensure food is piping hot throughout (core temperature 75°C+) before serving.
+              <strong className="text-gold">Safety Warning:</strong> Heat to at least 75°C throughout, allow to stand, and do not reheat more than once.
             </p>
             <Link href="/allergens" className="inline-flex flex-none items-center gap-1.5 text-xs font-bold uppercase tracking-[0.14em] text-gold underline underline-offset-4">
               Full Food Safety Standards <Icon name="arrow-right" className="h-3.5 w-3.5" />

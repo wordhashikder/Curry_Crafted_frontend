@@ -7,16 +7,28 @@
 export type ReheatMethod = { label: string; text: string };
 export type Reheating = { important: string; methods: ReheatMethod[] };
 
+/** Storage line shown for chilled dishes (same level of detail as the reference site). */
+export const STORAGE_NOTE = "Keep refrigerated at 0–5°C and follow the use-by date.";
+
+/** Food-safety note shown with every heating instruction. */
+export const FOOD_SAFETY_NOTE =
+  "Heat until piping hot throughout (at least 75°C), stirring halfway where applicable. Allow to stand before serving, and do not reheat more than once.";
+
 export const STANDARD_REHEATING: Reheating = {
-  important: "Always ensure your meal is piping hot throughout before serving, do not reheat more than once.",
+  important: FOOD_SAFETY_NOTE,
   methods: [
-    { label: "Microwave", text: "Remove outer lid, pierce film. Heat for 3–5 minutes, stirring halfway, until fully hot." },
-    { label: "Oven", text: "Transfer contents to an oven-safe dish, cover. Pre-heated oven 180°C, heat for 12–18 minutes, stir halfway through." },
-    { label: "Hob", text: "Pour into a saucepan, heat on medium, stir regularly until piping hot." },
+    { label: "Microwave", text: "Heat for 3–4 minutes, stirring halfway, until piping hot throughout. Times vary by microwave." },
+    { label: "Pan", text: "Heat gently in a pan for 5–7 minutes, stirring, until piping hot throughout." },
   ],
 };
 
-const METHOD_LABELS = ["Microwave", "Oven", "Hob"];
+/** Heating for the other chilled items (the pack carries the detailed instructions). */
+export const SIDE_HEATING: ReheatMethod[] = [
+  { label: "Rice, pakora & other sides", text: "Follow the heating instructions on the pack." },
+  { label: "Naan", text: "Reheat briefly in a dry pan or in the microwave." },
+];
+
+const METHOD_LABELS = ["Microwave", "Oven", "Hob", "Pan"];
 
 export function parseReheating(steps: readonly string[]): Reheating | null {
   const [first, ...rest] = steps;

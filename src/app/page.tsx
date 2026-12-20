@@ -13,7 +13,7 @@ import { SchedulePreview } from "@/components/schedule";
 import { Eyebrow, Icon, RangeBadge, btn } from "@/components/ui";
 import { getBundles, getProducts } from "@/lib/catalog";
 import { frozenRangeEnabled, getConfig } from "@/lib/config";
-import { STANDARD_REHEATING } from "@/lib/reheating";
+import { STANDARD_REHEATING, STORAGE_NOTE } from "@/lib/reheating";
 import { getReviewFeed } from "@/lib/reviews-server";
 import { formatPrice, formatPriceShort, hourLabel, listWeekdays } from "@/lib/types";
 
@@ -278,7 +278,7 @@ export default async function HomePage() {
         </div>
       </section>
 
-      {/* 6b. Reheating and shelf life: short, microwave and hob only (full guidance sits on each product page and the allergen page). */}
+      {/* 6b. Reheating and shelf life: short, microwave and pan only (full guidance sits on each product page and the allergen page). */}
       <section className="bg-sage py-16 md:py-20" aria-labelledby="reheating-heading">
         <div className="container-x">
           <Reveal>
@@ -287,8 +287,8 @@ export default async function HomePage() {
           <Reveal delay={100} className="mt-8 grid gap-4 md:grid-cols-3">
             {[
               { icon: "clock", title: "Microwave", body: STANDARD_REHEATING.methods.find((m) => m.label === "Microwave")?.text },
-              { icon: "flame", title: "Hob", body: STANDARD_REHEATING.methods.find((m) => m.label === "Hob")?.text },
-              { icon: "drop", title: "Keep it chilled", body: "Keep refrigerated 0–5°C. Use by the date on your pack." },
+              { icon: "flame", title: "Pan", body: STANDARD_REHEATING.methods.find((m) => m.label === "Pan")?.text },
+              { icon: "drop", title: "Keep it chilled", body: STORAGE_NOTE },
             ].map((c) => (
               <div key={c.title} className="rounded-3xl bg-white p-6 shadow-[var(--shadow-card)]">
                 <span className="grid h-10 w-10 place-items-center rounded-full border border-gold-muted text-forest">

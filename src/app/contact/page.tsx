@@ -22,7 +22,7 @@ export default async function ContactPage() {
         <div className="lg:col-span-7">
           <div className="rounded-3xl bg-white p-6 shadow-[var(--shadow-card)] md:p-9">
             <h2 className="display text-3xl text-forest">Send a message</h2>
-            <p className="mb-7 mt-2 text-sm text-charcoal/75">For allergy questions, please contact us before placing your order.</p>
+            <p className="mb-7 mt-2 text-sm text-charcoal/75">If you have a food allergy or intolerance, please contact us before ordering.</p>
             <ContactForm />
           </div>
         </div>

@@ -66,7 +66,7 @@ describe("PrintableMenu grouping & category coverage", () => {
     const sections = groupMenuForPrint(activeProducts);
     const flattened = sections.flatMap((s) => s.items);
 
-    expect(activeProducts.length).toBe(67);
+    expect(activeProducts.length).toBe(64);
     expect(flattened.length).toBe(activeProducts.length);
     expect(new Set(flattened.map((p) => p.id)).size).toBe(activeProducts.length);
     expect(sections.map((s) => s.title)).toEqual([
@@ -79,16 +79,18 @@ describe("PrintableMenu grouping & category coverage", () => {
       "Desserts",
       "Drinks",
     ]);
-    // Verify Saag Bhajee Fritters is grouped under Starters
-    expect(sections.find((s) => s.id === "starters")?.items.some((p) => p.name === "Saag Bhajee Fritters")).toBe(true);
+    // Verify Saag Bhaji Fritters is grouped under Starters
+    expect(sections.find((s) => s.id === "starters")?.items.some((p) => p.name === "Saag Bhaji Fritters")).toBe(true);
     // Every individual curry has Pack · 500g; Poppadoms is Pack of 4; Drinks follow reference parity (no volume/servings label)
     expect(activeProducts.filter((p) => MAIN_CATEGORIES.includes(p.category)).every((p) => p.packSize === "Pack · 500g")).toBe(true);
     expect(activeProducts.find((p) => p.slug === "popadoms")?.packSize).toBe("Pack of 4");
     const drinks = activeProducts.filter((p) => p.category === "drinks");
-    expect(drinks.length).toBe(8);
+    // Mango Lassi and J2O Apple & Passion Fruit sit outside the approved 64-product range and stay inactive.
+    expect(drinks.length).toBe(6);
     expect(drinks.every((p) => p.packSize === "" && p.servings === "")).toBe(true);
-    expect(drinks.find((p) => p.slug === "apple-and-passion-fruit")?.name).toBe("Apple and Passion Fruit");
-    expect(drinks.find((p) => p.slug === "mango-lassi")?.name).toBe("Mango Lassi");
+    expect(drinks.find((p) => p.slug === "apple-and-passion-fruit")).toBeUndefined();
+    expect(drinks.find((p) => p.slug === "mango-lassi")).toBeUndefined();
+    expect(activeProducts.find((p) => p.slug === "dal-makhani")).toBeUndefined();
     // Every active product appears in exactly one storefront category filter tab (0 orphaned, 0 duplicated)
     expect(MENU_FILTERS.map((f) => f.label)).toEqual([
       "Chicken",
@@ -105,15 +107,15 @@ describe("PrintableMenu grouping & category coverage", () => {
     expect(grouped.map((g) => [g.id, g.items.length])).toEqual([
       ["chicken", 20],
       ["lamb", 7],
-      ["vegetarian", 9],
+      ["vegetarian", 8],
       ["starters", 4],
       ["rice-naan", 9],
       ["sides", 3],
       ["desserts", 7],
-      ["drinks", 8],
+      ["drinks", 6],
     ]);
-    expect(grouped.flatMap((g) => g.items).length).toBe(67);
-    expect(new Set(grouped.flatMap((g) => g.items.map((p) => p.id))).size).toBe(67);
+    expect(grouped.flatMap((g) => g.items).length).toBe(64);
+    expect(new Set(grouped.flatMap((g) => g.items.map((p) => p.id))).size).toBe(64);
 
     // Sides must contain the exact 3 authorised items
     const sidesNames = grouped
