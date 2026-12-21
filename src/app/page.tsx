@@ -139,7 +139,7 @@ export default async function HomePage() {
         <div className="container-x relative">
           <div className="grid items-center gap-10 lg:grid-cols-12">
             <Reveal className="lg:col-span-5">
-              <SectionHeading tone="light" eyebrow="Build your meal" title={<span id="bundles-heading">Make Every Meal a Little More Special.</span>} intro="Choose a bundle, pick the mains and sides you love, and save against buying them one by one. Your total updates as you build." />
+              <SectionHeading tone="light" eyebrow="Build your meal" title={<span id="bundles-heading">Make Every Meal a Little More Special.</span>} intro="Choose a bundle, pick the curries and desserts you love, with rice and naan included, and save against buying them one by one. Your total updates as you build." />
               <div className="mt-8 flex flex-wrap gap-3">
                 <Link href="/bundles" className={btn("gold", "lg")}>
                   Build Your Bundle

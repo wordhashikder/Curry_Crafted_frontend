@@ -26,7 +26,7 @@ import { useStore } from "./store";
 import { DietaryTags, Icon, Notice, RangeBadge, SpiceLevel, btn, cx } from "./ui";
 
 const LEGACY_STEPS = ["Choose Bundle", "Select Mains", "Select Sides", "Review"];
-const CONFIGURED_STEPS = ["Choose Bundle", "Choose Curries", "Rice, Naan & Dessert", "Review Your Bundle"];
+const CONFIGURED_STEPS = ["Choose Bundle", "Choose Curries", "Desserts & Extras", "Review Your Bundle"];
 
 function Meter({ label, have, need }: { label: string; have: number; need: number }) {
   const pct = need === 0 ? 100 : Math.min(100, Math.round((have / need) * 100));
@@ -574,7 +574,17 @@ export function BundleBuilder({ bundles, products, initialSlug, initialRange }: 
           )}
 
           {/* Configured 4-step bundle flow */}
-          {isConfigured && bundle && step === 1 && curryStep && renderConfiguredStep(curryStep)}
+          {isConfigured && bundle && step === 1 && curryStep && (
+            <div>
+              {cfg && cfg.fixedItems.length > 0 && (
+                <div className="mb-6 rounded-2xl bg-sage/60 p-4 lg:hidden" data-testid="included-with-bundle">
+                  <p className="text-xs font-bold uppercase tracking-wider text-forest/70">Included with your bundle</p>
+                  <p className="mt-1.5 text-sm font-medium text-forest">{cfg.fixedItems.map((fx) => `${fx.qty}× ${fx.name}`).join(" · ")}</p>
+                </div>
+              )}
+              {renderConfiguredStep(curryStep)}
+            </div>
+          )}
           {isConfigured && bundle && step === 2 && (
             <div className="space-y-10">
               {companionSteps.map((st) => (
@@ -597,7 +607,7 @@ export function BundleBuilder({ bundles, products, initialSlug, initialRange }: 
 
               {cfg.fixedItems.length > 0 && (
                 <div className="rounded-3xl bg-white p-5 shadow-[var(--shadow-card)]">
-                  <p className="text-xs font-bold uppercase tracking-wider text-forest/65">Included staples</p>
+                  <p className="text-xs font-bold uppercase tracking-wider text-forest/65">Included with your bundle</p>
                   <ul className="mt-3 divide-y divide-forest/10 text-sm">
                     {cfg.fixedItems.map((fx) => (
                       <li key={fx.slug} className="flex items-center justify-between py-2.5">
@@ -780,7 +790,7 @@ export function BundleBuilder({ bundles, products, initialSlug, initialRange }: 
               </div>
               {cfg.fixedItems.length > 0 && (
                 <div className="mt-5 border-t border-cream/15 pt-4">
-                  <p className="text-[0.68rem] font-bold uppercase tracking-wider text-gold/90">Included staples</p>
+                  <p className="text-[0.68rem] font-bold uppercase tracking-wider text-gold/90">Included with your bundle</p>
                   <ul className="mt-2 space-y-1 text-xs text-cream/85">
                     {cfg.fixedItems.map((fx) => (
                       <li key={fx.slug} className="flex justify-between gap-2">

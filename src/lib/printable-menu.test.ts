@@ -66,7 +66,7 @@ describe("PrintableMenu grouping & category coverage", () => {
     const sections = groupMenuForPrint(activeProducts);
     const flattened = sections.flatMap((s) => s.items);
 
-    expect(activeProducts.length).toBe(64);
+    expect(activeProducts.length).toBe(62);
     expect(flattened.length).toBe(activeProducts.length);
     expect(new Set(flattened.map((p) => p.id)).size).toBe(activeProducts.length);
     expect(sections.map((s) => s.title)).toEqual([
@@ -85,7 +85,7 @@ describe("PrintableMenu grouping & category coverage", () => {
     expect(activeProducts.filter((p) => MAIN_CATEGORIES.includes(p.category)).every((p) => p.packSize === "Pack · 500g")).toBe(true);
     expect(activeProducts.find((p) => p.slug === "popadoms")?.packSize).toBe("Pack of 4");
     const drinks = activeProducts.filter((p) => p.category === "drinks");
-    // Mango Lassi and J2O Apple & Passion Fruit sit outside the approved 64-product range and stay inactive.
+    // Mango Lassi and J2O Apple & Passion Fruit sit outside the approved menu and stay inactive. Chocolate and Vanilla Ice Cream are hidden (not deleted) at the client's request, so 64 becomes 62.
     expect(drinks.length).toBe(6);
     expect(drinks.every((p) => p.packSize === "" && p.servings === "")).toBe(true);
     expect(drinks.find((p) => p.slug === "apple-and-passion-fruit")).toBeUndefined();
@@ -111,11 +111,11 @@ describe("PrintableMenu grouping & category coverage", () => {
       ["starters", 4],
       ["rice-naan", 9],
       ["sides", 3],
-      ["desserts", 7],
+      ["desserts", 5],
       ["drinks", 6],
     ]);
-    expect(grouped.flatMap((g) => g.items).length).toBe(64);
-    expect(new Set(grouped.flatMap((g) => g.items.map((p) => p.id))).size).toBe(64);
+    expect(grouped.flatMap((g) => g.items).length).toBe(62);
+    expect(new Set(grouped.flatMap((g) => g.items.map((p) => p.id))).size).toBe(62);
 
     // Sides must contain the exact 3 authorised items
     const sidesNames = grouped
