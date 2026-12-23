@@ -168,7 +168,7 @@ export function EmptyBasket({ onNavigate }: { onNavigate?: () => void }) {
 }
 
 export function CartDrawer() {
-  const { drawerOpen, setDrawerOpen, quote, quoteLoading, quoteError, lines, count } = useStore();
+  const { drawerOpen, setDrawerOpen, quote, quoteLoading, quoteError, lines, count, deliverySlot } = useStore();
   const close = () => setDrawerOpen(false);
   const ref = useDialog(drawerOpen, close);
   const hasLines = lines.length > 0;
@@ -265,6 +265,18 @@ export function CartDrawer() {
                     <dd className="tabular-nums">{formatPrice(quote.totalPence)}</dd>
                   </div>
                 </dl>
+              )}
+              {quote && quote.fulfilment !== "collection" && quote.chilled && (
+                <p className="mt-3 flex items-center gap-2 text-xs font-medium text-charcoal/80">
+                  <Icon name="calendar" className="h-4 w-4 flex-none text-forest" />
+                  {deliverySlot.slotId && deliverySlot.label ? (
+                    <span>
+                      Delivery: <strong className="text-forest">{deliverySlot.label}</strong>
+                    </span>
+                  ) : (
+                    <span>Delivery day and time are chosen next.</span>
+                  )}
+                </p>
               )}
               {quote && !quote.canCheckout && quote.blockers[0] && (
                 <p className="mt-3 flex items-start gap-2 text-xs font-medium leading-relaxed text-danger">

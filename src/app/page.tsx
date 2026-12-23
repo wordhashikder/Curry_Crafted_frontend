@@ -226,7 +226,7 @@ export default async function HomePage() {
       </section>
 
       {/* 6. Advance ordering */}
-      <section className="container-x py-20 md:py-28" aria-labelledby="schedule-heading">
+      <section id="advance-ordering" className="container-x scroll-mt-20 py-20 md:py-28" aria-labelledby="schedule-heading">
         <div className="grid items-start gap-12 lg:grid-cols-12">
           <Reveal className="lg:sticky lg:top-28 lg:col-span-5">
             <SectionHeading eyebrow="Advance ordering" title={<span id="schedule-heading">Your Meals. Your Schedule.</span>} intro="Order ahead, choose your day, and we do the rest." />
@@ -272,8 +272,8 @@ export default async function HomePage() {
             </p>
           </Reveal>
           <Reveal delay={120} className="lg:col-span-7">
-            <SchedulePreview />
-            <p className="mt-4 text-center text-xs text-charcoal/60">This is a live preview. You&apos;ll confirm your delivery day and slot at checkout.</p>
+            <SchedulePreview delivery={delivery.chilled} />
+            <p className="mt-4 text-center text-xs text-charcoal/60">Choose your day and time, then your meals. Your slot is checked again at checkout.</p>
           </Reveal>
         </div>
       </section>

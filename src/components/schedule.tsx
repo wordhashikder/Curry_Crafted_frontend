@@ -1,9 +1,12 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import type { ScheduleDTO } from "@/lib/types";
+import { slotProblem } from "@/lib/slots";
+import { EMPTY_SLOT, type ScheduleDTO, type SlotChoice } from "@/lib/types";
 import { useFrozenRange } from "./site-settings";
-import { Icon, RangeBadge, btn, cx } from "./ui";
+import { SlotMealPlanner, type PlannerDelivery } from "./slot-meals";
+import { useStore } from "./store";
+import { Icon, Notice, RangeBadge, btn, cx } from "./ui";
 
 export type ScheduleState = { status: "loading" } | { status: "error"; message: string } | { status: "ready"; data: ScheduleDTO };
 
@@ -36,7 +39,25 @@ export function useSchedule(): [ScheduleState, () => void] {
   return [state, reload];
 }
 
-export type SlotChoice = { date: string | null; slotId: string | null };
+export type { SlotChoice };
+
+/**
+ * Keeps the remembered delivery slot honest: once fresh availability has loaded, a slot that has since filled up or passed its
+ * cut-off is cleared and the reason is returned so the page can tell the customer.
+ */
+export function useSlotSanity(state: ScheduleState, enabled = true): [string | null, () => void] {
+  const { hydrated, deliverySlot, setDeliverySlot } = useStore();
+  const [notice, setNotice] = useState<string | null>(null);
+  useEffect(() => {
+    if (!enabled || !hydrated || state.status !== "ready" || !deliverySlot.date) return;
+    const problem = slotProblem(state.data, deliverySlot);
+    if (problem) {
+      setDeliverySlot(EMPTY_SLOT);
+      setNotice(problem);
+    }
+  }, [enabled, hydrated, state, deliverySlot, setDeliverySlot]);
+  return [notice, () => setNotice(null)];
+}
 
 /**
  * Day and time-slot picker. Used for chilled delivery by default; pass `purpose="collection"` for Click & Collect,
@@ -109,7 +130,7 @@ export function ChilledSlotPicker({
                     role="radio"
                     aria-checked={active}
                     disabled={!s.available}
-                    onClick={() => onChange({ date: selected.date, slotId: s.id })}
+                    onClick={() => onChange({ date: selected.date, slotId: s.id, label: `${selected.longLabel}, ${s.label}` })}
                     className={cx(
                       "flex items-center justify-between gap-3 rounded-2xl border px-4 py-3.5 text-left transition-all duration-300 sm:flex-col sm:items-start",
                       active ? "border-forest bg-forest text-cream" : "border-forest/15 bg-white text-forest hover:border-forest/50",
@@ -178,23 +199,44 @@ export function ScheduleSkeleton() {
   );
 }
 
-/** Live, browse-only preview of the delivery schedule (homepage and delivery page). */
-export function SchedulePreview() {
+/**
+ * Advance Ordering planner (home page and delivery page). Live availability, a day and a time slot that are remembered with the
+ * basket, then the meal chooser and a hand-off to the basket and checkout. Everything is validated again by the server at checkout.
+ */
+export function SchedulePreview({ delivery }: { delivery?: PlannerDelivery }) {
   const [state, reload] = useSchedule();
-  const [picked, setChoice] = useState<SlotChoice>({ date: null, slotId: null });
+  const { deliverySlot, setDeliverySlot, hydrated } = useStore();
+  const [staleNotice, clearStale] = useSlotSanity(state);
+  const [mealsOpen, setMealsOpen] = useState(false);
   // Until the visitor picks a day, preview the first one that can still be booked.
   const firstOpen = state.status === "ready" ? state.data.chilled.find((d) => d.open && d.slots.some((s) => s.available)) : undefined;
-  const choice: SlotChoice = picked.date ? picked : { date: firstOpen?.date ?? null, slotId: null };
+  const choice: SlotChoice = deliverySlot.date ? deliverySlot : { date: firstOpen?.date ?? null, slotId: null };
   // The frozen courier panel only shows while the admin has the Frozen range switched on.
   const frozenOn = useFrozenRange();
 
+  // A day or slot that has just been remembered is only usable once it has been checked against live availability.
+  const confirmed = state.status === "ready" && hydrated && !slotProblem(state.data, deliverySlot) && deliverySlot.slotId ? state.data.chilled.find((d) => d.date === deliverySlot.date) : undefined;
+  const confirmedSlot = confirmed?.slots.find((s) => s.id === deliverySlot.slotId);
+  const slotLabel = confirmed && confirmedSlot ? `${confirmed.longLabel}, ${confirmedSlot.label}` : null;
+
+  const pick = (next: SlotChoice) => {
+    clearStale();
+    setDeliverySlot(next);
+    if (!next.slotId) setMealsOpen(false);
+  };
+
   return (
-    <div className="overflow-hidden rounded-3xl bg-white shadow-[var(--shadow-lift)] ring-1 ring-forest/5">
+    <div id="plan-your-delivery" className="scroll-mt-28 overflow-clip rounded-3xl bg-white shadow-[var(--shadow-lift)] ring-1 ring-forest/5">
       <div className="p-6 md:p-8">
         <div className="mb-5 flex items-center justify-between gap-3">
           <RangeBadge range="chilled" />
           <span className="text-xs font-medium text-charcoal/60">Live availability</span>
         </div>
+        {staleNotice && (
+          <Notice tone="error" title="Please choose your slot again" className="mb-5">
+            {staleNotice}
+          </Notice>
+        )}
         {state.status === "loading" && <ScheduleSkeleton />}
         {state.status === "error" && (
           <div role="alert" className="rounded-2xl bg-danger-soft p-4 text-sm font-medium text-danger">
@@ -204,8 +246,47 @@ export function SchedulePreview() {
             </button>
           </div>
         )}
-        {state.status === "ready" && <ChilledSlotPicker data={state.data} value={choice} onChange={setChoice} idPrefix="preview" />}
+        {state.status === "ready" && <ChilledSlotPicker data={state.data} value={choice} onChange={pick} idPrefix="preview" />}
+
+        {state.status === "ready" && (
+          <div className="mt-6 border-t border-forest/10 pt-5" aria-live="polite">
+            {slotLabel ? (
+              <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+                <div className="flex items-start gap-3">
+                  <span className="grid h-10 w-10 flex-none place-items-center rounded-tile bg-forest text-gold">
+                    <Icon name="check" className="h-4 w-4" />
+                  </span>
+                  <div>
+                    <p className="text-xs font-semibold uppercase tracking-wider text-charcoal/60">Your delivery slot</p>
+                    <p className="mt-0.5 font-semibold text-forest">{slotLabel}</p>
+                    <p className="mt-0.5 text-xs text-charcoal/65">We confirm availability again when you check out.</p>
+                  </div>
+                </div>
+                {!mealsOpen && (
+                  <button type="button" onClick={() => setMealsOpen(true)} aria-expanded={mealsOpen} aria-controls="slot-meals" className={btn("primary", "md", "w-full flex-none sm:w-auto")}>
+                    Choose Your Meals <Icon name="arrow-right" className="h-4 w-4" />
+                  </button>
+                )}
+              </div>
+            ) : (
+              <p className="flex items-center gap-2 text-sm text-charcoal/70">
+                <Icon name="info" className="h-4 w-4 flex-none text-forest" />
+                {deliverySlot.date ? "Choose a time slot to continue to your meals." : "Choose a delivery day and time slot to continue to your meals."}
+              </p>
+            )}
+          </div>
+        )}
       </div>
+      {slotLabel && mealsOpen && (
+        <SlotMealPlanner
+          slotLabel={slotLabel}
+          delivery={delivery}
+          onChangeSlot={() => {
+            setMealsOpen(false);
+            document.getElementById("plan-your-delivery")?.scrollIntoView({ behavior: "smooth", block: "start" });
+          }}
+        />
+      )}
       {frozenOn && (
       <div className="border-t border-forest/10 bg-sage p-6 md:p-8">
         <div className="mb-5 flex items-center justify-between gap-3">

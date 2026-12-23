@@ -313,6 +313,10 @@ export type AddressDTO = {
   chilled?: boolean;
 };
 
+/** The delivery (or collection) day and time slot a customer has picked. `label` is display text kept for the basket. */
+export type SlotChoice = { date: string | null; slotId: string | null; label?: string };
+export const EMPTY_SLOT: SlotChoice = { date: null, slotId: null };
+
 export type SlotDTO = { id: string; label: string; remaining: number; available: boolean };
 export type ScheduleDateDTO = {
   date: string; // YYYY-MM-DD

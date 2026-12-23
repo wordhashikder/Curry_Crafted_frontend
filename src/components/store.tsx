@@ -1,7 +1,7 @@
 "use client";
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import type { BundleAddonSelection, BundleDTO, BundleSelection, CartLine, Fulfilment, PostcodeResult, ProductDTO, Quote, UserDTO } from "@/lib/types";
+import { EMPTY_SLOT, type BundleAddonSelection, type BundleDTO, type BundleSelection, type CartLine, type Fulfilment, type PostcodeResult, type ProductDTO, type Quote, type SlotChoice, type UserDTO } from "@/lib/types";
 import { useFrozenRange } from "./site-settings";
 import { Icon, cx } from "./ui";
 
@@ -26,6 +26,9 @@ type Store = {
   /** "delivery" (default) or "collection" (Click & Collect). One basket, one fulfilment method at a time. */
   fulfilment: Fulfilment;
   setFulfilment: (mode: Fulfilment) => void;
+  /** Chilled delivery day and time slot chosen in the Advance Ordering planner or at checkout. Kept with the basket. */
+  deliverySlot: SlotChoice;
+  setDeliverySlot: (next: SlotChoice) => void;
   count: number;
   quote: Quote | null;
   setQuote: (q: Quote | null) => void;
@@ -33,7 +36,8 @@ type Store = {
   quoteError: string | null;
   addProduct: (product: ProductDTO, opts?: { variantId?: string; qty?: number; openDrawer?: boolean; fulfilment?: Fulfilment }) => AddResult;
   addBundle: (bundle: BundleDTO, selections: BundleSelection[], addons?: BundleAddonSelection[]) => AddResult;
-  addProducts: (products: ProductDTO[], opts?: { fulfilment?: Fulfilment; openDrawer?: boolean }) => AddResult;
+  /** `quantities` (by product id) sets how many of each to add (default 1). `onAdded` runs once the items are really in the basket, which can be after the postcode check. */
+  addProducts: (products: ProductDTO[], opts?: { fulfilment?: Fulfilment; openDrawer?: boolean; quantities?: Record<number, number>; onAdded?: () => void }) => AddResult;
   addLines: (lines: CartLine[]) => void;
   setQty: (key: string, qty: number) => void;
   removeLine: (key: string) => void;
@@ -77,6 +81,7 @@ export function StoreProvider({ children, initialUser, initialPostcode }: { chil
   const [postcodePrompt, setPostcodePrompt] = useState<PostcodePrompt>({ open: false });
   const [lines, setLines] = useState<CartLine[]>([]);
   const [fulfilment, setFulfilment] = useState<Fulfilment>("delivery");
+  const [deliverySlot, setDeliverySlotState] = useState<SlotChoice>(EMPTY_SLOT);
   const [promoCode, setPromoCode] = useState("");
   const [redeemPoints, setRedeemPoints] = useState(0);
   const [quote, setQuote] = useState<Quote | null>(null);
@@ -102,6 +107,10 @@ export function StoreProvider({ children, initialUser, initialPostcode }: { chil
         if (saved && Array.isArray(saved.lines)) setLines(saved.lines);
         if (saved && typeof saved.promoCode === "string") setPromoCode(saved.promoCode);
         if (saved && saved.fulfilment === "collection") setFulfilment("collection");
+        const slot = saved?.deliverySlot;
+        if (slot && typeof slot.date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(slot.date)) {
+          setDeliverySlotState({ date: slot.date, slotId: typeof slot.slotId === "string" ? slot.slotId : null, ...(typeof slot.label === "string" ? { label: slot.label.slice(0, 80) } : {}) });
+        }
       } catch {
         /* ignore corrupt storage */
       }
@@ -112,11 +121,15 @@ export function StoreProvider({ children, initialUser, initialPostcode }: { chil
   useEffect(() => {
     if (!hydrated) return;
     try {
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify({ lines, promoCode, fulfilment }));
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify({ lines, promoCode, fulfilment, deliverySlot }));
     } catch {
       /* storage may be unavailable (private mode) */
     }
-  }, [hydrated, lines, promoCode, fulfilment]);
+  }, [hydrated, lines, promoCode, fulfilment, deliverySlot]);
+
+  const setDeliverySlot = useCallback((next: SlotChoice) => {
+    setDeliverySlotState(next.date ? { date: next.date, slotId: next.slotId ?? null, ...(next.slotId && next.label ? { label: next.label } : {}) } : EMPTY_SLOT);
+  }, []);
 
   const dismissToast = useCallback((id: number) => setToasts((t) => t.filter((x) => x.id !== id)), []);
   const toast = useCallback<Store["toast"]>(
@@ -280,9 +293,19 @@ export function StoreProvider({ children, initialUser, initialPostcode }: { chil
       const incoming: CartLine[] = items.map((p) => {
         const key = `p:${p.id}:${p.variants[0].id}`;
         maxByKey[key] = Math.max(1, p.maxPerOrder);
-        return { key, type: "product", productId: p.id, variantId: p.variants[0].id, qty: 1, ...(p.range === "both" ? { range } : {}) };
+        const qty = Math.max(1, Math.min(Math.floor(opts.quantities?.[p.id] ?? 1), Math.max(1, p.maxPerOrder)));
+        return { key, type: "product", productId: p.id, variantId: p.variants[0].id, qty, ...(p.range === "both" ? { range } : {}) };
       });
-      return gate(range, "these dishes", () => commit(incoming, `${items.length} item${items.length === 1 ? "" : "s"} added to your basket`, opts.openDrawer ?? false, mode, maxByKey), mode);
+      const total = incoming.reduce((n, l) => n + l.qty, 0);
+      return gate(
+        range,
+        "these dishes",
+        () => {
+          commit(incoming, `${total} item${total === 1 ? "" : "s"} added to your basket`, opts.openDrawer ?? false, mode, maxByKey);
+          opts.onAdded?.();
+        },
+        mode,
+      );
     },
     [commit, frozenOn, gate, postcode],
   );
@@ -299,6 +322,7 @@ export function StoreProvider({ children, initialUser, initialPostcode }: { chil
   const removeLine = useCallback((key: string) => setLines((prev) => prev.filter((l) => l.key !== key)), []);
   const clearCart = useCallback(() => {
     setLines([]);
+    setDeliverySlotState(EMPTY_SLOT);
     setFulfilment("delivery");
     setPromoCode("");
     setRedeemPoints(0);
@@ -320,6 +344,8 @@ export function StoreProvider({ children, initialUser, initialPostcode }: { chil
     lines,
     fulfilment,
     setFulfilment,
+    deliverySlot,
+    setDeliverySlot,
     count,
     quote: empty ? null : quote,
     setQuote,

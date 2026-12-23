@@ -75,7 +75,7 @@ export default async function DeliveryPage() {
           <div className="lg:col-span-5">
             <h2 id="schedule-heading" className="display text-3xl text-forest md:text-4xl">Delivery scheduling</h2>
             <div className="mt-5 space-y-4 text-base leading-relaxed text-charcoal/85">
-              <p>At checkout you choose a delivery day and time slot for chilled meals. Slots that are fully booked, or whose order cut-off has passed, can&apos;t be selected.</p>
+              <p>Choose a delivery day and time slot for your chilled meals, pick your dishes, and check out. Your slot is confirmed again at checkout. Slots that are fully booked, or whose order cut-off has passed, can&apos;t be selected.</p>
               <p className="rounded-2xl bg-sage p-4 text-sm"><strong className="text-forest">Chilled on arrival.</strong> Heat at home, then enjoy.</p>
               {frozenOn && (
                 <>
@@ -85,7 +85,7 @@ export default async function DeliveryPage() {
               )}
             </div>
           </div>
-          <div className="lg:col-span-7"><SchedulePreview /></div>
+          <div className="lg:col-span-7"><SchedulePreview delivery={chilled} /></div>
         </section>
 
         <section aria-labelledby="restrictions-heading">

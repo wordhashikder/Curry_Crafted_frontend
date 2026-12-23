@@ -203,7 +203,7 @@ function FulfilmentSwitch() {
 }
 
 export function BasketView() {
-  const { hydrated, lines, quote, quoteLoading, quoteError, postcode, requestPostcode, user, fulfilment } = useStore();
+  const { hydrated, lines, quote, quoteLoading, quoteError, postcode, requestPostcode, user, fulfilment, deliverySlot } = useStore();
   const collecting = fulfilment === "collection";
 
   if (!hydrated) {
@@ -313,6 +313,22 @@ export function BasketView() {
           </div>
         )}
 
+        {!collecting && quote?.chilled && (
+          <div className="flex items-center justify-between gap-3 rounded-2xl border border-forest/10 px-4 py-3 text-sm">
+            <span className="flex items-center gap-2 text-charcoal/85">
+              <Icon name="calendar" className="h-4 w-4 flex-none text-forest" />
+              {deliverySlot.slotId && deliverySlot.label ? (
+                <strong className="text-forest">{deliverySlot.label}</strong>
+              ) : (
+                "No delivery slot chosen yet"
+              )}
+            </span>
+            <Link href="/#plan-your-delivery" className="flex-none font-semibold text-forest underline underline-offset-4">
+              {deliverySlot.slotId ? "Change" : "Choose"}
+            </Link>
+          </div>
+        )}
+
         <PromoField />
         <RewardField />
 
@@ -343,7 +359,7 @@ export function BasketView() {
             {quoteLoading ? <span className="spinner" /> : <Icon name="lock" className="h-4 w-4" />} Proceed to checkout
           </button>
         )}
-        <p className="text-center text-xs text-charcoal/60">{collecting ? "Your collection day and time are chosen at checkout." : "Delivery days are chosen at checkout."} Prices are confirmed again before you pay.</p>
+        <p className="text-center text-xs text-charcoal/60">{collecting ? "Your collection day and time are chosen at checkout." : "Your delivery day and time are confirmed again at checkout."} Prices are confirmed again before you pay.</p>
       </aside>
     </div>
   );

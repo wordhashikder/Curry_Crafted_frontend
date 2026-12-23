@@ -4,10 +4,10 @@ import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { formatPrice, type AddressDTO } from "@/lib/types";
+import { EMPTY_SLOT, formatPrice, type AddressDTO, type SlotChoice } from "@/lib/types";
 import { OrderTotals } from "./basket-view";
 import type { PickupPoint } from "./order-summary";
-import { ChilledSlotPicker, FrozenEstimate, ScheduleSkeleton, useSchedule, type SlotChoice } from "./schedule";
+import { ChilledSlotPicker, FrozenEstimate, ScheduleSkeleton, useSchedule, useSlotSanity } from "./schedule";
 import { useFrozenRange } from "./site-settings";
 import { useStore } from "./store";
 import { Field, Icon, Notice, RangeBadge, btn, cx, inputClass } from "./ui";
@@ -44,7 +44,7 @@ export function CheckoutFlow({ stripeEnabled, guestCheckout, savedAddresses, pay
   pickup: PickupPoint;
   stripeEnabled: boolean; guestCheckout: boolean; savedAddresses: AddressDTO[]; paymentCancelled: boolean }) {
   const router = useRouter();
-  const { hydrated, user, lines, quote, setQuote, quoteLoading, checkPostcode, postcode, removeLine, promoCode, redeemPoints, clearCart, toast, fulfilment, setFulfilment } = useStore();
+  const { hydrated, user, lines, quote, setQuote, quoteLoading, checkPostcode, postcode, removeLine, promoCode, redeemPoints, clearCart, toast, fulfilment, setFulfilment, deliverySlot, setDeliverySlot } = useStore();
   const frozenOn = useFrozenRange();
   const [schedule, reloadSchedule] = useSchedule();
   const collecting = fulfilment === "collection";
@@ -56,7 +56,11 @@ export function CheckoutFlow({ stripeEnabled, guestCheckout, savedAddresses, pay
   const [addressId, setAddressId] = useState<number | "new">(defaultAddress?.id ?? "new");
   const [address, setAddress] = useState<Address>(defaultAddress ? { line1: defaultAddress.line1, line2: defaultAddress.line2, city: defaultAddress.city, postcode: defaultAddress.postcode } : { line1: "", line2: "", city: "", postcode: postcode?.postcode ?? "" });
   const [saveAddress, setSaveAddress] = useState(false);
-  const [choice, setChoice] = useState<SlotChoice>({ date: null, slotId: null });
+  // Delivery uses the slot chosen in the Advance Ordering planner (kept with the basket); Click & Collect has its own days.
+  const [collectChoice, setCollectChoice] = useState<SlotChoice>(EMPTY_SLOT);
+  const choice = collecting ? collectChoice : deliverySlot;
+  const setChoice = collecting ? setCollectChoice : setDeliverySlot;
+  const [slotNotice, clearSlotNotice] = useSlotSanity(schedule, !collecting);
   const [errors, setErrors] = useState<Errors>({});
   const [stepError, setStepError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -88,7 +92,7 @@ export function CheckoutFlow({ stripeEnabled, guestCheckout, savedAddresses, pay
     } catch {
       /* ignore */
     }
-  }, [paymentCancelled]);
+  }, [paymentCancelled, setChoice]);
 
   useEffect(() => {
     try {
@@ -126,7 +130,7 @@ export function CheckoutFlow({ stripeEnabled, guestCheckout, savedAddresses, pay
   const switchFulfilment = (next: "delivery" | "collection") => {
     if (next === fulfilment || step >= 4 || busy) return;
     setFulfilment(next);
-    setChoice({ date: null, slotId: null });
+    setCollectChoice(EMPTY_SLOT);
     setStepError(null);
     setErrors({});
     if (step >= 2) setStep(1);
@@ -273,7 +277,7 @@ export function CheckoutFlow({ stripeEnabled, guestCheckout, savedAddresses, pay
         }
         if (res.status === 409 && /slot|cut-off/i.test(data.error ?? "")) {
           reloadSchedule();
-          setChoice({ date: null, slotId: null });
+          setChoice(EMPTY_SLOT);
           setStep(2);
         }
         setStepError(data.error ?? "We couldn't place your order. Please try again.");
@@ -641,6 +645,11 @@ export function CheckoutFlow({ stripeEnabled, guestCheckout, savedAddresses, pay
                     </button>
                   </Notice>
                 )}
+                {slotNotice && (
+                  <Notice tone="error" title="Please choose your delivery slot again">
+                    {slotNotice}
+                  </Notice>
+                )}
                 {schedule.status === "ready" && (
                   <>
                     {hasChilled && (
@@ -654,6 +663,7 @@ export function CheckoutFlow({ stripeEnabled, guestCheckout, savedAddresses, pay
                           value={choice}
                           onChange={(c) => {
                             setChoice(c);
+                            clearSlotNotice();
                             setStepError(null);
                           }}
                           idPrefix="checkout"
