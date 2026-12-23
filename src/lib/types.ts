@@ -133,6 +133,14 @@ export type Nutrition = {
   salt: number;
 };
 
+/** Checked ingredients and allergens. Only present for a dish that staff have switched on in the dashboard. */
+export type FoodInformation = {
+  ingredients: string;
+  contains: string[];
+  mayContain: string[];
+  notes: string;
+};
+
 export type ProductDTO = {
   id: number;
   slug: string;
@@ -164,6 +172,7 @@ export type ProductDTO = {
   related: number[];
   /** Product ids picked in the admin as optional add-ons ("Frequently Bought Together"). */
   addons: number[];
+  foodInformation?: FoodInformation;
 };
 
 export type BundleFixedItem = { productId: number; slug: string; name: string; qty: number; image: string; pricePence?: number; available: boolean };
@@ -359,7 +368,7 @@ export type StoreConfig = {
   };
   referral: { referrerPoints: number; friendPoints: number; minQualifyingOrderPence: number };
   guestCheckout: boolean;
-  contact: { email: string; phone: string; address: string; hours: string };
+  contact: { email: string; phone: string; address: string; hours: string; social?: Partial<Record<"facebook" | "instagram" | "tiktok" | "x" | "youtube", string>> };
 };
 
 export function formatPrice(pence: number): string {

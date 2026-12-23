@@ -18,3 +18,29 @@ export async function getExtraFaqs(): Promise<ExtraFaq[]> {
   const res = await apiRequest<unknown>("/api/faqs", { session: false });
   return res.ok ? parseFaqs(res.data) : [];
 }
+
+export type ExtraFaqGroup = { id: string; title: string; faqs: ExtraFaq[] };
+
+/**
+ * Questions with no category stay together under "More questions". Questions given a category in the dashboard get a group of
+ * their own with that name (so "Catering" questions sit under a Catering heading), in the order the categories first appear.
+ */
+export function groupExtraFaqs(faqs: ExtraFaq[]): ExtraFaqGroup[] {
+  const groups: ExtraFaqGroup[] = [];
+  const taken = new Set<string>(["more"]);
+  for (const f of faqs) {
+    const title = f.category.trim() || "More questions";
+    let g = groups.find((x) => x.title.toLowerCase() === title.toLowerCase());
+    if (!g) {
+      const base = title === "More questions" ? "more" : `faq-${title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "") || "group"}`;
+      let id = base;
+      for (let n = 2; taken.has(id) && id !== "more"; n++) id = `${base}-${n}`;
+      taken.add(id);
+      g = { id, title, faqs: [] };
+      groups.push(g);
+    }
+    g.faqs.push(f);
+  }
+  // Uncategorised questions always come first, as before.
+  return groups.sort((a, b) => Number(b.id === "more") - Number(a.id === "more"));
+}

@@ -12,3 +12,16 @@ describe("parseFaqs", () => {
     expect(parseFaqs({ faqs: "nope" })).toEqual([]);
   });
 });
+
+describe("groupExtraFaqs", () => {
+  const f = (id: number, category: string) => ({ id, question: `Q${id}`, answer: "A", category });
+  it("keeps uncategorised questions together first and gives each category its own group", async () => {
+    const { groupExtraFaqs } = await import("./faqs");
+    const groups = groupExtraFaqs([f(1, "Catering"), f(2, ""), f(3, "catering"), f(4, "Allergies & diet")]);
+    expect(groups.map((g) => [g.id, g.title, g.faqs.map((x) => x.id)])).toEqual([
+      ["more", "More questions", [2]],
+      ["faq-catering", "Catering", [1, 3]],
+      ["faq-allergies-diet", "Allergies & diet", [4]],
+    ]);
+  });
+});

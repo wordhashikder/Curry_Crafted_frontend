@@ -6,6 +6,7 @@ import { useState, type FormEvent } from "react";
 import { LogoLink } from "./client-ui";
 import { useFrozenRange } from "./site-settings";
 import { ALLERGEN_SHORT } from "@/lib/allergen-copy";
+import { type SocialLinks, visibleSocialLinks } from "@/lib/social";
 import { Icon, Logo, cx } from "./ui";
 
 const COLUMNS = [
@@ -132,7 +133,8 @@ function phoneHref(phone: string): string | null {
   return digits.replace(/\D/g, "").length >= 6 ? `tel:${digits}` : null;
 }
 
-export function Footer({ contact = null }: { contact?: { email: string; phone: string } | null }) {
+export function Footer({ contact = null }: { contact?: { email: string; phone: string; social?: SocialLinks } | null }) {
+  const socialLinks = visibleSocialLinks(contact?.social);
   const pathname = usePathname();
   const frozenOn = useFrozenRange();
   const year = new Date().getFullYear();
@@ -192,13 +194,27 @@ export function Footer({ contact = null }: { contact?: { email: string; phone: s
             <div className="col-span-2 sm:col-span-3">
               <p className="eyebrow text-gold">Follow us</p>
               <ul className="mt-4 flex flex-wrap gap-2">
-                {["Instagram", "Facebook", "TikTok"].map((s) => (
-                  <li key={s}>
-                    <span title="Profile link to be supplied by Curry Crafted" className="inline-flex items-center gap-2 rounded-btn border border-cream/20 bg-cream/[0.03] px-4 py-2 text-xs font-medium text-cream/70">
-                      {s} <span className="text-[0.6rem] uppercase tracking-widest text-cream/45">link pending</span>
-                    </span>
-                  </li>
-                ))}
+                {socialLinks.length > 0
+                  ? socialLinks.map((s) => (
+                      <li key={s.key}>
+                        <a
+                          href={s.href}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          aria-label={`Curry Crafted on ${s.label} (opens in a new tab)`}
+                          className="inline-flex items-center gap-2 rounded-btn border border-cream/20 bg-cream/[0.03] px-4 py-2 text-xs font-medium text-cream/85 transition-colors hover:border-gold hover:text-gold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold"
+                        >
+                          {s.label}
+                        </a>
+                      </li>
+                    ))
+                  : ["Instagram", "Facebook", "TikTok"].map((s) => (
+                      <li key={s}>
+                        <span title="Profile link to be supplied by Curry Crafted" className="inline-flex items-center gap-2 rounded-btn border border-cream/20 bg-cream/[0.03] px-4 py-2 text-xs font-medium text-cream/70">
+                          {s} <span className="text-[0.6rem] uppercase tracking-widest text-cream/45">link pending</span>
+                        </span>
+                      </li>
+                    ))}
               </ul>
             </div>
           </div>

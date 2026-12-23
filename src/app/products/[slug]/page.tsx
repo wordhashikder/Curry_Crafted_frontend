@@ -5,10 +5,12 @@ import { AllergenNotice } from "@/components/allergen-notice";
 import { SectionHeading } from "@/components/blocks";
 import { JsonLd } from "@/components/json-ld";
 import { ProductCard } from "@/components/product-card";
+import { RichText } from "@/components/rich-text";
 import { BoughtTogether, Gallery, PurchasePanel } from "@/components/product-detail";
 import { HeatingNote, ReheatingInstructions } from "@/components/reheating";
 import { Breadcrumbs, DietaryTags, Icon, RangeBadge, SpiceGuide, SpiceLevel } from "@/components/ui";
 import { parseReheating } from "@/lib/reheating";
+import { richTextToPlain } from "@/lib/rich-text";
 import { getProductBySlug, getProducts } from "@/lib/catalog";
 import { frozenRangeEnabled } from "@/lib/config";
 import { SITE_URL } from "@/lib/site";
@@ -21,7 +23,7 @@ type Props = { params: Promise<{ slug: string }>; searchParams?: Promise<{ colle
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params;
   const [product, frozenOn] = await Promise.all([getProductBySlug(slug), frozenRangeEnabled()]);
-  return product ? { title: `${product.name} (${rangeLabel(visibleRange(product.range, frozenOn))})`, description: product.shortDescription } : { title: "Dish not found" };
+  return product ? { title: `${product.name} (${rangeLabel(visibleRange(product.range, frozenOn))})`, description: richTextToPlain(product.shortDescription) } : { title: "Dish not found" };
 }
 
 function Panel({ title, icon, open = false, children }: { title: string; icon: string; open?: boolean; children: React.ReactNode }) {
@@ -43,6 +45,7 @@ export default async function ProductPage({ params, searchParams }: Props) {
   const collect = (await searchParams)?.collect === "1"; // arrived from Click & Collect: same dish, collection basket
   const [product, all, frozenOn] = await Promise.all([getProductBySlug(slug), getProducts(), frozenRangeEnabled()]);
   if (!product) notFound();
+  const food = product.foodInformation;
   const shownRange = visibleRange(product.range, frozenOn); // Chilled only while the Frozen range is switched off
 
   // Desserts only suggest other desserts, drinks only suggest other drinks, and neither shows up as suggestions on the other dishes.
@@ -160,7 +163,29 @@ export default async function ProductPage({ params, searchParams }: Props) {
           <div id="food-information" className="mt-10 scroll-mt-28 border-t border-forest/15">
             {product.description && (
               <Panel title="About this dish" icon="sparkle" open>
-                <p className="text-sm leading-relaxed text-charcoal/85">{product.description}</p>
+                <RichText text={product.description} />
+              </Panel>
+            )}
+            {/* Shown only for a dish whose ingredients and allergens staff have checked against the pack and switched on. */}
+            {food && (
+              <Panel title="Ingredients & allergens" icon="alert" open>
+                <div className="space-y-4">
+                  <div>
+                    <p className="text-xs font-semibold uppercase tracking-wide text-forest/70">Ingredients</p>
+                    <RichText text={food.ingredients} className="mt-1.5 text-sm leading-relaxed text-charcoal/85" />
+                  </div>
+                  {food.contains.length > 0 && (
+                    <p className="text-sm leading-relaxed text-charcoal/85">
+                      <strong className="font-semibold text-forest">Contains:</strong> {food.contains.join(", ")}
+                    </p>
+                  )}
+                  {food.mayContain.length > 0 && (
+                    <p className="text-sm leading-relaxed text-charcoal/85">
+                      <strong className="font-semibold text-forest">May contain:</strong> {food.mayContain.join(", ")}
+                    </p>
+                  )}
+                  {food.notes && <RichText text={food.notes} />}
+                </div>
               </Panel>
             )}
             {showSpice && (

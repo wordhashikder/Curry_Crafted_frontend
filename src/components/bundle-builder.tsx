@@ -105,6 +105,9 @@ export function BundleBuilder({ bundles, products, initialSlug, initialRange }: 
     const map = stepPicks[st.id] ?? {};
     return sum + st.options.reduce((s, o) => s + (map[o.productId] ?? 0) * o.surchargePence, 0);
   }, 0);
+  // The supplement label shows the real per-portion price from the dashboard, never a typed-in figure; a mixed set of prices shows the count only.
+  const surcharges = new Set(cfgSteps.flatMap((st) => st.options.filter((o) => o.surchargePence > 0).map((o) => o.surchargePence)));
+  const upgradeLabel = surcharges.size === 1 ? `${upgradeQty} × ${formatPrice([...surcharges][0])}` : `${upgradeQty}×`;
   const addonPence = cfgAddons.reduce((sum, ad) => sum + (activeAddons[ad.id] ? ad.pricePence : 0), 0);
   const liveTotalPence = bundle ? bundle.pricePence + (isConfigured ? upgradePence + addonPence : 0) : 0;
 
@@ -700,7 +703,7 @@ export function BundleBuilder({ bundles, products, initialSlug, initialRange }: 
                   </div>
                   {upgradePence > 0 && (
                     <div className="flex justify-between text-charcoal/85">
-                      <dt>Lamb supplement ({upgradeQty} × £1.99)</dt>
+                      <dt>Lamb supplement ({upgradeLabel})</dt>
                       <dd className="font-semibold tabular-nums text-forest">+{formatPrice(upgradePence)}</dd>
                     </div>
                   )}
@@ -842,7 +845,7 @@ export function BundleBuilder({ bundles, products, initialSlug, initialRange }: 
               </div>
               {isConfigured && upgradePence > 0 && (
                 <div className="flex justify-between text-gold">
-                  <dt>Lamb supplement ({upgradeQty}×)</dt>
+                  <dt>Lamb supplement ({upgradeLabel})</dt>
                   <dd className="tabular-nums">+{formatPrice(upgradePence)}</dd>
                 </div>
               )}

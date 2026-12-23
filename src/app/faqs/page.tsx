@@ -2,7 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { PageHero, btn } from "@/components/ui";
 import { frozenRangeEnabled, getConfig } from "@/lib/config";
-import { getExtraFaqs } from "@/lib/faqs";
+import { getExtraFaqs, groupExtraFaqs } from "@/lib/faqs";
+import { RichText } from "@/components/rich-text";
 import { formatPrice, formatPriceShort, hourLabel, listWeekdays } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
@@ -63,7 +64,7 @@ export default async function FaqPage() {
     .filter((g) => frozenOn || g.id !== "frozen")
     .map((g) => ({ ...g, items: g.items.filter((item): item is [string, string] => item !== false), multiline: false }));
   // Questions added in the admin dashboard (published ones only) follow the built-in groups.
-  if (extra.length) groups.push({ id: "more", title: "More questions", items: extra.map((f): [string, string] => [f.question, f.answer]), multiline: true });
+  for (const g of groupExtraFaqs(extra)) groups.push({ id: g.id, title: g.title, items: g.faqs.map((f): [string, string] => [f.question, f.answer]), multiline: true });
 
   return (
     <>
@@ -87,7 +88,11 @@ export default async function FaqPage() {
                       {q}
                       <span className="grid h-8 w-8 flex-none place-items-center rounded-md bg-sage text-xl leading-none transition-transform duration-300 group-open:rotate-45" aria-hidden="true">+</span>
                     </summary>
-                    <p className={`pb-6 pr-10 text-sm leading-relaxed text-charcoal/85${g.multiline ? " whitespace-pre-line" : ""}`}>{a}</p>
+                    {g.multiline ? (
+                      <div className="pb-6 pr-10"><RichText text={a} /></div>
+                    ) : (
+                      <p className="pb-6 pr-10 text-sm leading-relaxed text-charcoal/85">{a}</p>
+                    )}
                   </details>
                 ))}
               </div>

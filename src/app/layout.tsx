@@ -17,6 +17,7 @@ import { SiteSettingsProvider } from "@/components/site-settings";
 import { getSession } from "@/lib/auth";
 import { frozenRangeEnabled, getConfig } from "@/lib/config";
 import { SITE_NAME, SITE_URL } from "@/lib/site";
+import type { SocialLinks } from "@/lib/social";
 import type { PostcodeResult, UserDTO } from "@/lib/types";
 
 const BASE_METADATA: Metadata = {
@@ -64,10 +65,10 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
     console.error("layout settings lookup failed (showing Chilled only)", err);
   }
   // Public phone and email for the footer. If the lookup fails the footer simply leaves the contact block out.
-  let contact: { email: string; phone: string } | null = null;
+  let contact: { email: string; phone: string; social?: SocialLinks } | null = null;
   try {
     const c = (await getConfig()).contact;
-    contact = { email: c.email, phone: c.phone };
+    contact = { email: c.email, phone: c.phone, social: c.social };
   } catch (err) {
     unstable_rethrow(err);
     console.error("layout contact lookup failed (footer shows no contact block)", err);

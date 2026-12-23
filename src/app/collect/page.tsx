@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { Catalogue } from "@/components/catalogue";
-import { Icon, PageHero } from "@/components/ui";
+import { Icon, Notice, PageHero, btn } from "@/components/ui";
 import { getProducts } from "@/lib/catalog";
 import { frozenRangeEnabled, getConfig } from "@/lib/config";
 import { categoryLabel, listWeekdays } from "@/lib/types";
@@ -44,6 +45,19 @@ export default async function CollectPage({ searchParams }: { searchParams: Prom
         }
         intro="The same handcrafted menu, ready when you are. No postcode and no delivery charge: add your dishes, check out, pay, and collect the food parcel directly from our kitchen."
       />
+      {/* The dashboard's Collection switch is off: say so plainly instead of inviting orders that checkout would refuse. */}
+      {!collection.enabled && (
+        <section className="container-x pt-10 md:pt-14" aria-label="Click & Collect availability">
+          <Notice tone="info" title="Click & Collect is paused at the moment">
+            <p>We are not taking collection orders right now. You can still order for delivery.</p>
+            <Link href="/shop" className={btn("primary", "md", "mt-4")}>
+              Order for delivery
+            </Link>
+          </Notice>
+        </section>
+      )}
+      {collection.enabled && (
+      <>
       <section className="container-x pt-10 md:pt-14" aria-labelledby="collect-how">
         <h2 id="collect-how" className="sr-only">
           How Click &amp; Collect works
@@ -73,6 +87,8 @@ export default async function CollectPage({ searchParams }: { searchParams: Prom
         <h2 className="sr-only">{category !== "all" ? `${categoryLabel(category)} dishes` : "All products"}</h2>
         <Catalogue key={`${category}-${range}-${sp.q ?? ""}`} products={products} initialCategory={category} initialQuery={sp.q ?? ""} initialRange={range} collect />
       </section>
+      </>
+      )}
     </>
   );
 }
