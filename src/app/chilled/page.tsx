@@ -3,6 +3,7 @@ import Link from "next/link";
 import { CollectionBanner, InfoCard } from "@/components/blocks";
 import { Catalogue } from "@/components/catalogue";
 import { Reveal } from "@/components/client-ui";
+import { SlotBanner } from "@/components/slot-banner";
 import { PostcodeChecker } from "@/components/postcode";
 import { Eyebrow } from "@/components/ui";
 import { getProducts } from "@/lib/catalog";
@@ -52,6 +53,7 @@ export default async function ChilledPage() {
       </section>
 
       <section className="container-x py-12 md:py-16" aria-label="Chilled products">
+        <SlotBanner />
         <Catalogue products={products} lockedRange="chilled" />
       </section>
 

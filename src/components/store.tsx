@@ -36,8 +36,7 @@ type Store = {
   quoteError: string | null;
   addProduct: (product: ProductDTO, opts?: { variantId?: string; qty?: number; openDrawer?: boolean; fulfilment?: Fulfilment }) => AddResult;
   addBundle: (bundle: BundleDTO, selections: BundleSelection[], addons?: BundleAddonSelection[]) => AddResult;
-  /** `quantities` (by product id) sets how many of each to add (default 1). `onAdded` runs once the items are really in the basket, which can be after the postcode check. */
-  addProducts: (products: ProductDTO[], opts?: { fulfilment?: Fulfilment; openDrawer?: boolean; quantities?: Record<number, number>; onAdded?: () => void }) => AddResult;
+  addProducts: (products: ProductDTO[], opts?: { fulfilment?: Fulfilment; openDrawer?: boolean }) => AddResult;
   addLines: (lines: CartLine[]) => void;
   setQty: (key: string, qty: number) => void;
   removeLine: (key: string) => void;
@@ -293,19 +292,9 @@ export function StoreProvider({ children, initialUser, initialPostcode }: { chil
       const incoming: CartLine[] = items.map((p) => {
         const key = `p:${p.id}:${p.variants[0].id}`;
         maxByKey[key] = Math.max(1, p.maxPerOrder);
-        const qty = Math.max(1, Math.min(Math.floor(opts.quantities?.[p.id] ?? 1), Math.max(1, p.maxPerOrder)));
-        return { key, type: "product", productId: p.id, variantId: p.variants[0].id, qty, ...(p.range === "both" ? { range } : {}) };
+        return { key, type: "product", productId: p.id, variantId: p.variants[0].id, qty: 1, ...(p.range === "both" ? { range } : {}) };
       });
-      const total = incoming.reduce((n, l) => n + l.qty, 0);
-      return gate(
-        range,
-        "these dishes",
-        () => {
-          commit(incoming, `${total} item${total === 1 ? "" : "s"} added to your basket`, opts.openDrawer ?? false, mode, maxByKey);
-          opts.onAdded?.();
-        },
-        mode,
-      );
+      return gate(range, "these dishes", () => commit(incoming, `${incoming.length} item${incoming.length === 1 ? "" : "s"} added to your basket`, opts.openDrawer ?? false, mode, maxByKey), mode);
     },
     [commit, frozenOn, gate, postcode],
   );

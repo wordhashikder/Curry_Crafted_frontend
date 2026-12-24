@@ -1,10 +1,10 @@
 "use client";
 
+import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { slotProblem } from "@/lib/slots";
 import { EMPTY_SLOT, type ScheduleDTO, type SlotChoice } from "@/lib/types";
 import { useFrozenRange } from "./site-settings";
-import { SlotMealPlanner, type PlannerDelivery } from "./slot-meals";
 import { useStore } from "./store";
 import { Icon, Notice, RangeBadge, btn, cx } from "./ui";
 
@@ -201,13 +201,12 @@ export function ScheduleSkeleton() {
 
 /**
  * Advance Ordering planner (home page and delivery page). Live availability, a day and a time slot that are remembered with the
- * basket, then the meal chooser and a hand-off to the basket and checkout. Everything is validated again by the server at checkout.
+ * basket, then "Choose Your Meals" hands over to the Menu page. Everything is validated again by the server at checkout.
  */
-export function SchedulePreview({ delivery }: { delivery?: PlannerDelivery }) {
+export function SchedulePreview() {
   const [state, reload] = useSchedule();
   const { deliverySlot, setDeliverySlot, hydrated } = useStore();
   const [staleNotice, clearStale] = useSlotSanity(state);
-  const [mealsOpen, setMealsOpen] = useState(false);
   // Until the visitor picks a day, preview the first one that can still be booked.
   const firstOpen = state.status === "ready" ? state.data.chilled.find((d) => d.open && d.slots.some((s) => s.available)) : undefined;
   const choice: SlotChoice = deliverySlot.date ? deliverySlot : { date: firstOpen?.date ?? null, slotId: null };
@@ -222,7 +221,6 @@ export function SchedulePreview({ delivery }: { delivery?: PlannerDelivery }) {
   const pick = (next: SlotChoice) => {
     clearStale();
     setDeliverySlot(next);
-    if (!next.slotId) setMealsOpen(false);
   };
 
   return (
@@ -262,11 +260,9 @@ export function SchedulePreview({ delivery }: { delivery?: PlannerDelivery }) {
                     <p className="mt-0.5 text-xs text-charcoal/65">We confirm availability again when you check out.</p>
                   </div>
                 </div>
-                {!mealsOpen && (
-                  <button type="button" onClick={() => setMealsOpen(true)} aria-expanded={mealsOpen} aria-controls="slot-meals" className={btn("primary", "md", "w-full flex-none sm:w-auto")}>
-                    Choose Your Meals <Icon name="arrow-right" className="h-4 w-4" />
-                  </button>
-                )}
+                <Link href="/shop?range=chilled" className={btn("primary", "md", "w-full flex-none sm:w-auto")}>
+                  Choose Your Meals <Icon name="arrow-right" className="h-4 w-4" />
+                </Link>
               </div>
             ) : (
               <p className="flex items-center gap-2 text-sm text-charcoal/70">
@@ -277,16 +273,6 @@ export function SchedulePreview({ delivery }: { delivery?: PlannerDelivery }) {
           </div>
         )}
       </div>
-      {slotLabel && mealsOpen && (
-        <SlotMealPlanner
-          slotLabel={slotLabel}
-          delivery={delivery}
-          onChangeSlot={() => {
-            setMealsOpen(false);
-            document.getElementById("plan-your-delivery")?.scrollIntoView({ behavior: "smooth", block: "start" });
-          }}
-        />
-      )}
       {frozenOn && (
       <div className="border-t border-forest/10 bg-sage p-6 md:p-8">
         <div className="mb-5 flex items-center justify-between gap-3">

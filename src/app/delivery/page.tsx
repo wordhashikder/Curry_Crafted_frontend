@@ -85,7 +85,7 @@ export default async function DeliveryPage() {
               )}
             </div>
           </div>
-          <div className="lg:col-span-7"><SchedulePreview delivery={chilled} /></div>
+          <div className="lg:col-span-7"><SchedulePreview /></div>
         </section>
 
         <section aria-labelledby="restrictions-heading">

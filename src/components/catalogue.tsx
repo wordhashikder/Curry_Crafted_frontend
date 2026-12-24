@@ -127,7 +127,7 @@ export function Catalogue({
           if (typeof saved.activeCategory === "string" && (saved.activeCategory === "all" || MENU_FILTERS.some((c) => c.id === saved.activeCategory))) {
             setActiveCategory(saved.activeCategory);
           }
-          if (!lockedRange && (saved.range === "all" || saved.range === "chilled" || (saved.range === "frozen" && frozenOn))) {
+          if (!lockedRange && initialRange === "all" && (saved.range === "all" || saved.range === "chilled" || (saved.range === "frozen" && frozenOn))) {
             setRange(saved.range);
           }
           if (Array.isArray(saved.dietary)) setDietary(saved.dietary);

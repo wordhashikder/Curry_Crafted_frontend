@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Catalogue } from "@/components/catalogue";
+import { SlotBanner } from "@/components/slot-banner";
 import { Icon, PageHero, btn } from "@/components/ui";
 import { getProducts } from "@/lib/catalog";
 import { frozenRangeEnabled } from "@/lib/config";
@@ -40,6 +41,7 @@ export default async function ShopPage({ searchParams }: { searchParams: Promise
       </PageHero>
       <section className="container-x py-10 md:py-14">
         <h2 className="sr-only">{category !== "all" ? `${categoryLabel(category)} dishes` : "All products"}</h2>
+        <SlotBanner />
         <Catalogue products={products} initialCategory={category} initialQuery={sp.q ?? ""} initialRange={range} />
       </section>
     </>

@@ -272,7 +272,7 @@ export default async function HomePage() {
             </p>
           </Reveal>
           <Reveal delay={120} className="lg:col-span-7">
-            <SchedulePreview delivery={delivery.chilled} />
+            <SchedulePreview />
             <p className="mt-4 text-center text-xs text-charcoal/60">Choose your day and time, then your meals. Your slot is checked again at checkout.</p>
           </Reveal>
         </div>
